@@ -94,6 +94,44 @@ def aplicar(name, fname, html):
     if name == "Psicotecnicos":
         html = html.replace(ESTRADA, bloco_faq(FAQ_PSI) + "\n" + ESTRADA, 1)
         html = html.replace("</head>", ld_psi(url) + "\n</head>", 1)
+    if name.startswith("Curso-"):
+        html = curso_seo(name, html)
+    return html
+
+
+CURSOS_ONLINE = {"Curso-CAM-Mercadorias-Continua", "Curso-CAM-Passageiros-Continua", "Curso-TCC-Inicial", "Curso-TCC-Continua"}
+DD = "<dd style=\"margin: 4px 0 0; font-family: 'Work Sans', sans-serif; font-weight: 700; font-size: 24px\">"
+
+
+def _ficha(html, rotulo):
+    m = re.search(r'<dt[^>]*>' + rotulo + r'</dt><dd[^>]*>(.*?)</dd>', html, re.S)
+    return re.sub(r"<[^>]+>", "", m.group(1)).strip() if m else ""
+
+
+def curso_seo(name, html):
+    """Descrição própria por curso e, nos cursos que também se fazem à distância, a opção online (28/11/2026)."""
+    h1 = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S)
+    curso = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h1.group(1))).strip() if h1 else ""
+    dur, preco = _ficha(html, "Duração"), _ficha(html, "Preço")
+    extra = ", ".join(x for x in (dur, preco) if x and "[" not in x)
+    online = name in CURSOS_ONLINE
+    if online:
+        desc = f"{curso} 100% online, para todo o país, ou presencial em Guimarães" + (f": {extra}" if extra else "") + ". Entidade formadora certificada pela DGERT. Pré-inscrição online."
+        html = re.sub(r"<title>(.*?) · Instituto 31</title>", r"<title>\1 · presencial ou online · Instituto 31</title>", html, count=1)
+        html = re.sub(r'(<meta property="og:title" content=")(.*?) · Instituto 31"', r'\1\2 · presencial ou online · Instituto 31"', html, count=1)
+        html = html.replace(DD + "Presencial</dd>", DD + "Presencial ou 100% online</dd>", 1)
+        nota = ('<div style="max-width: 1240px; margin: 0 auto; padding: 0 24px"><p style="margin: 24px 0 0; padding: 18px 20px; border-radius: 14px; '
+                'background: #E8F3FC; border: 1px solid #B9DBF5; font-size: 17px; line-height: 1.5"><strong>Também 100% online, para todo o país.</strong> '
+                'Pode fazer esta formação a partir de casa ou da empresa, sem vir a Guimarães. O certificado é o mesmo da formação presencial. '
+                'Para empresas, organizamos turmas à medida e a formação pode ser paga com o Cheque-Formação. '
+                'Na pré-inscrição escolha <em>Online</em> no horário.</p></div>')
+        html = re.sub(r"(</dl>\s*</div>\s*</section>)", r"\1" + nota.replace("\\", "\\\\"), html, count=1)
+        html = html.replace("<option>Sábados</option></select>", "<option>Sábados</option><option>Online (à distância)</option></select>")
+    else:
+        desc = f"{curso} em Guimarães" + (f": {extra}" if extra else "") + ". Entidade formadora certificada pela DGERT. Psicotécnico no mesmo sítio por 25 €. Pré-inscrição online."
+    desc = desc.replace('"', "'")
+    html = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{desc}">', html, count=1)
+    html = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', html, count=1)
     return html
 
 
