@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Instituto 31 · Gestão</title>
+<link rel="icon" href="https://instituto31.pt/assets/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="psidocs.js"></script>
+<style>
+/*OLDCSS*/
+/* ── extra (2026-11) ── */
+.nav-i.off{opacity:.45;cursor:default}
+.nav-i.off:hover{background:none;color:rgba(255,255,255,.45)}
+.soon{margin-left:auto;font-size:9px;color:rgba(255,255,255,.35);border:1px solid rgba(255,255,255,.15);border-radius:9px;padding:0 6px}
+.burger{display:none;background:none;border:none;font-size:20px;cursor:pointer;color:var(--ink)}
+.dias{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.dchip{flex:0 0 58px;border:1px solid var(--border);background:var(--card);border-radius:9px;padding:6px 2px;text-align:center;cursor:pointer;font-family:'Outfit',sans-serif;color:var(--ink)}
+.dchip small{display:block;font-size:10px;color:var(--ink3)}.dchip b{display:block;font-size:17px;font-weight:600}
+.dchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}.dchip.on small{color:rgba(255,255,255,.6)}
+.dchip:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+.hchip{border:1px solid var(--border);background:var(--card);border-radius:8px;padding:9px 0;font-family:'Outfit',sans-serif;font-size:14px;font-weight:500;cursor:pointer;color:var(--ink)}
+.hchip.on{background:var(--gold);border-color:var(--gold);color:#fff}
+.hchip:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{border:none;background:var(--card);padding:7px 12px;font-family:'Outfit',sans-serif;font-size:12.5px;cursor:pointer;color:var(--ink2)}
+.seg button.on{background:var(--ink);color:#fff}
+.dia-h{font-size:12px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.8px;margin:18px 0 8px}
+.dia-h.hoje{color:var(--gold)}
+.slot{align-items:center}
+.slot-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.espera{text-align:center;padding:10px 0}
+.big{font-size:42px;font-weight:600;margin:10px 0}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--ink)}
+.login{background:var(--card);border-radius:14px;padding:28px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}
+.login .logo-name{color:var(--ink);font-size:22px}
+.md-body .alert{display:block}
+.err{color:var(--rose);font-size:13px;font-weight:500}
+.muted{color:var(--ink3);font-size:12.5px}
+.link{background:none;border:none;color:var(--teal);cursor:pointer;font-family:'Outfit',sans-serif;font-size:12.5px;padding:0;text-decoration:underline}
+@media (max-width:860px){
+  .sb{transform:translateX(-100%);transition:transform .2s}
+  .sb.open{transform:none}
+  .main{margin-left:0}
+  .burger{display:block}
+  .g4{grid-template-columns:1fr 1fr}.g2,.fgrid{grid-template-columns:1fr}
+  .content{padding:16px 12px}
+  .slot{flex-wrap:wrap}.slot-acts{width:100%;justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="mo" id="mo"><div class="md" id="md"></div></div>
+<div id="toast"></div>
+<script>
+(function () {
+  var SB_URL = 'https://dzccpluaszhcroehktrg.supabase.co';
+  var SB_KEY = 'sb_publishable_u_-22i34glAsls2-rS51YQ_uynfE2w8';
+  var FN = SB_URL + '/functions/v1';
+  var tipoLink = (location.hash.match(/type=([a-z_]+)/) || [])[1] || '';
+  var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
+  var root = document.getElementById('root');
+
+  var DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], MS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  var DL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var LNG = { pt: 'PT', en: 'EN', fr: 'FR' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function dl(iso) { var d = new Date(iso + 'T12:00:00'); return DL[d.getDay()] + ', ' + d.getDate() + ' ' + MS[d.getMonth()]; }
+  function hhmm(h) { return String(h || '').slice(0, 5); }
+  function toast(t, k) { var e = document.getElementById('toast'); e.textContent = t; e.className = 'show ' + (k || 'ok'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.className = ''; }, 3200); }
+  function hojeISO() { var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); return p; }
+
+  var S = { user: null, eu: null, pag: 'painel', tab: 'agenda', filtro: 'hoje', dias: null, marc: [], hoje: hojeISO(),
+    f: { tipo: 'obtencao', lingua: 'pt', formando: false, dia: -1, hora: '' }, campos: {}, envio: false, msg: '', espera: null, timer: null,
+    bloq: null, cods: null, codFiltro: 'livre', devol: null, hor: null, fer: null, metodo: 'mbway', remarc: null };
+
+  // ───────────── chamadas
+  function fn(acao, extra) {
+    return sb.auth.getSession().then(function (r) {
+      var t = r.data.session && r.data.session.access_token;
+      return fetch(FN + '/psi-equipa', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(Object.assign({ acao: acao }, extra || {})) })
+        .then(function (x) { return x.json().then(function (j) { j._s = x.status; return j; }); });
+    });
+  }
+  function carregarAgenda() {
+    return fn('agenda').then(function (j) {
+      if (j._s === 401) { sair(); return; }
+      S.dias = j.dias || []; S.marc = j.marcacoes || []; if (j.hoje) S.hoje = j.hoje;
+      var f = S.f;
+      if (f.dia >= 0 && S.dias[f.dia] && f.hora && S.dias[f.dia].livres.indexOf(f.hora) < 0) f.hora = '';
+      if (f.dia < 0) for (var i = 0; i < S.dias.length; i++) if (S.dias[i].livres.length) { f.dia = i; break; }
+      render();
+    }).catch(function () { toast('Sem ligação ao servidor.', 'warn'); });
+  }
+  function carregarBloq() {
+    sb.from('psi_bloqueios').select('id,data,hora,motivo').gte('data', S.hoje).order('data').order('hora').then(function (r) { S.bloq = r.data || []; render(); });
+  }
+  function carregarDevol() { fn('devolucoes').then(function (j) { S.devol = j.lista || []; render(); }); }
+  function carregarHorario() {
+    sb.from('psi_horarios').select('id,dia_semana,hora,ativo').order('hora').then(function (r) { S.hor = r.data || []; render(); });
+    sb.from('feriados').select('*').gte('data', S.hoje).order('data').then(function (r) { S.fer = r.data || []; render(); });
+  }
+  function carregarCods() {
+    sb.from('codigos_formando').select('id,codigo,nome,turma,estado,entregue_em,usado_em,validade').order('codigo').then(function (r) { S.cods = r.data || []; render(); });
+  }
+
+  // ───────────── login
+  function ecraLogin(modo, msg) {
+    var h = '<div class="login-wrap"><form class="login" id="flogin"><div><div class="logo-name">instituto<em>31</em></div><div class="muted">Gestão · área reservada à equipa</div></div>';
+    if (modo === 'nova') {
+      h += '<p class="muted">Escolha a sua palavra-passe (mínimo 8 caracteres).</p>';
+      h += '<div class="fg"><label>Nova palavra-passe</label><input id="l-p1" type="password" autocomplete="new-password" required minlength="8"></div>';
+      h += '<div class="fg"><label>Repetir</label><input id="l-p2" type="password" autocomplete="new-password" required minlength="8"></div>';
+      if (msg) h += '<p class="err">' + esc(msg) + '</p>';
+      h += '<button class="btn btn-gold" type="submit" data-modo="nova" style="justify-content:center;padding:11px">Guardar e entrar</button>';
+    } else if (modo === 'recuperar') {
+      h += '<p class="muted">Escreva o seu email. Enviamos um link para escolher uma palavra-passe nova.</p>';
+      h += '<div class="fg"><label>Email</label><input id="l-email" type="email" autocomplete="username" required></div>';
+      if (msg) h += '<p class="' + (/enviad/i.test(msg) ? 'muted' : 'err') + '">' + esc(msg) + '</p>';
+      h += '<button class="btn btn-gold" type="submit" data-modo="recuperar" style="justify-content:center;padding:11px">Enviar link</button>';
+      h += '<button class="link" type="button" id="l-voltar">Voltar</button>';
+    } else {
+      h += '<div class="fg"><label>Email</label><input id="l-email" type="email" autocomplete="username" required></div>';
+      h += '<div class="fg"><label>Palavra-passe</label><input id="l-pass" type="password" autocomplete="current-password" required></div>';
+      if (msg) h += '<p class="err">' + esc(msg) + '</p>';
+      h += '<button class="btn btn-gold" type="submit" data-modo="entrar" style="justify-content:center;padding:11px">Entrar</button>';
+      h += '<button class="link" type="button" id="l-esqueci">Esqueci-me da palavra-passe</button>';
+    }
+    root.innerHTML = h + '</form></div>';
+    var fl = document.getElementById('flogin');
+    fl.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var modo2 = fl.querySelector('button[type=submit]').dataset.modo;
+      if (modo2 === 'entrar') {
+        sb.auth.signInWithPassword({ email: document.getElementById('l-email').value.trim(), password: document.getElementById('l-pass').value })
+          .then(function (r) { if (r.error) ecraLogin('entrar', 'Email ou palavra-passe errados.'); else entrar(r.data.session); });
+      } else if (modo2 === 'recuperar') {
+        sb.auth.resetPasswordForEmail(document.getElementById('l-email').value.trim(), { redirectTo: location.origin + '/' })
+          .then(function () { ecraLogin('recuperar', 'Se o email pertencer à equipa, foi enviado um link. Veja a caixa de correio.'); });
+      } else {
+        var p1 = document.getElementById('l-p1').value, p2 = document.getElementById('l-p2').value;
+        if (p1.length < 8) return ecraLogin('nova', 'Use pelo menos 8 caracteres.');
+        if (p1 !== p2) return ecraLogin('nova', 'As duas palavras-passe não são iguais.');
+        sb.auth.updateUser({ password: p1, data: { pwd_definida: true } }).then(function (r) {
+          if (r.error) return ecraLogin('nova', 'Não foi possível guardar: ' + r.error.message);
+          tipoLink = ''; history.replaceState(null, '', location.pathname);
+          var nu = r.data && r.data.user; sb.auth.getSession().then(function (x) { var se = x.data.session; if (se && nu) se = Object.assign({}, se, { user: nu }); entrar(se); });
+        });
+      }
+    });
+    var a = document.getElementById('l-esqueci'); if (a) a.onclick = function () { ecraLogin('recuperar'); };
+    var b = document.getElementById('l-voltar'); if (b) b.onclick = function () { ecraLogin('entrar'); };
+  }
+  function entrar(sess) {
+    if (!sess) return ecraLogin('entrar');
+    var md = (sess.user && sess.user.user_metadata) || {};
+    if (tipoLink === 'invite' || tipoLink === 'recovery' || !md.pwd_definida) return ecraLogin('nova');
+    S.user = sess.user;
+    sb.from('equipa').select('nome,perfil,ativo').maybeSingle().then(function (r) {
+      if (!r.data || !r.data.ativo) { sb.auth.signOut(); return ecraLogin('entrar', 'Esta conta não pertence à equipa do Instituto 31.'); }
+      S.eu = r.data; render(); carregarAgenda();
+    });
+  }
+  function sair() { sb.auth.signOut().then(function () { S.user = null; S.eu = null; ecraLogin('entrar'); }); }
+
+  // ───────────── layout
+  var MENU = [
+    ['Principal', [['painel', '◈', 'Painel'], ['psi', '◎', 'Psicotécnicos']]],
+    ['Base de Dados', [['bd', '◉', 'Pessoas'], ['empresas', '◆', 'Empresas'], ['preinsc', '◐', 'Pré-inscrições']]],
+    ['Formação', [['turmas', '◫', 'Turmas & Cursos'], ['dossier', '◧', 'Dossier DGERT']]],
+    ['Administrativo', [['faturacao', '◈', 'Faturação'], ['emails', '✉', 'Emails'], ['salas', '◫', 'Salas'], ['formadores', '◉', 'Formadores'], ['rh', '◈', 'RH']]],
+    ['Sistema', [['config', '◎', 'Configurações']]]
+  ];
+  var ATIVAS = { psi: 1, painel: 1, empresas: 1, bd: 1, preinsc: 1 };
+  function render() {
+    if (!S.eu) return;
+    var ini = (S.eu.nome || '?').split(' ').map(function (x) { return x[0]; }).slice(0, 2).join('');
+    var h = '<div class="app"><aside class="sb" id="sb"><div class="sb-logo"><div class="logo-name">instituto<em>31</em></div><div class="logo-sub">Gestão Integrada</div></div><nav>';
+    MENU.forEach(function (sec) {
+      h += '<div class="nav-sec">' + sec[0] + '</div>';
+      sec[1].forEach(function (it) {
+        var on = ATIVAS[it[0]], badge = '';
+        if (it[0] === 'psi') { var n = S.marc.filter(function (m) { return m.data === S.hoje && (m.estado === 'pago' || m.estado === 'pendente'); }).length; if (n) badge = '<span class="nb nb-b">' + n + '</span>'; }
+        h += '<div class="nav-i' + (S.pag === it[0] ? ' on' : '') + (on ? '' : ' off') + '"' + (on ? ' data-pag="' + it[0] + '"' : '') + '><span class="nav-ico">' + it[1] + '</span>' + it[2] + (on ? badge : '<span class="soon">em breve</span>') + '</div>';
+      });
+    });
+    h += '</nav><div class="sb-user"><div class="sb-av">' + esc(ini) + '</div><div style="flex:1"><div class="sb-nm">' + esc(S.eu.nome) + '</div><div class="sb-rl">' + esc(S.eu.perfil === 'secretaria' ? 'Secretaria' : 'Administração') + '</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><button class="link" id="sair" style="color:rgba(255,255,255,.5)">Sair</button><button class="link" id="mudarpass" style="color:rgba(255,255,255,.35);font-size:10.5px">Palavra-passe</button></div></div></aside>';
+    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : S.pag === 'bd' ? 'Pessoas' : S.pag === 'preinsc' ? 'Pré-inscrições' : 'Painel') + '</div></div><div class="content">';
+    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : S.pag === 'bd' ? pagPessoas() : S.pag === 'preinsc' ? pagPre() : pagPainel();
+    h += '</div></div></div>';
+    root.innerHTML = h;
+  }
+
+  // ───────────── painel
+  function pagPainel() {
+    var hoje = S.marc.filter(function (m) { return m.data === S.hoje; });
+    var prox = S.marc.filter(function (m) { return m.data > S.hoje && (m.estado === 'pago'); });
+    var livresHoje = S.dias ? (S.dias.find(function (d) { return d.data === S.hoje; }) || { livres: [] }).livres.length : 0;
+    var h = '<div class="ph"><div><h1>Bom dia, <em>' + esc((S.eu.nome || '').split(' ')[0]) + '</em></h1><p>' + esc(dl(S.hoje)) + '</p></div><div class="ph-acts"><button class="btn btn-gold" data-ir="marcar">+ Marcar psicotécnico</button></div></div>';
+    h += '<div class="g4" style="margin-bottom:18px">';
+    h += '<div class="stat gold"><div class="stat-v">' + hoje.filter(function (m) { return m.estado !== 'pendente'; }).length + '</div><div class="stat-l">Psicotécnicos hoje</div></div>';
+    h += '<div class="stat teal"><div class="stat-v">' + prox.length + '</div><div class="stat-l">Próximos (pagos)</div></div>';
+    h += '<div class="stat sage"><div class="stat-v">' + livresHoje + '</div><div class="stat-l">Vagas livres hoje</div></div>';
+    h += '<div class="stat rose"><div class="stat-v">' + S.marc.filter(function (m) { return m.estado === 'pendente'; }).length + '</div><div class="stat-l">À espera de pagamento</div></div></div>';
+    h += '<div class="card"><div class="card-hd">Hoje</div>' + (hoje.length ? hoje.map(slot).join('') : '<p class="muted">Sem psicotécnicos marcados para hoje.</p>') + '</div>';
+    h += '<div class="alert at" style="margin-top:16px">As restantes secções (pessoas, turmas, faturação…) estão a ser ligadas aos dados reais e aparecem aqui nas próximas fases.</div>';
+    return h;
+  }
+
+  // ───────────── psicotécnicos
+  function pagPsi() {
+    var tabs = [['agenda', 'Agenda'], ['marcar', 'Marcar'], ['consultas', 'Consultas'], ['renov', 'Renovações'], ['devol', 'Devoluções' + (S.devol && S.devol.length ? ' (' + S.devol.length + ')' : '')], ['bloq', 'Bloquear horas'], ['horario', 'Horário e feriados'], ['cods', 'Códigos de formando']];
+    var h = '<div class="perfil-tabs">' + tabs.map(function (t) { return '<div class="ptab' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</div>'; }).join('') + '</div>';
+    if (S.tab === 'agenda') h += tabAgenda();
+    else if (S.tab === 'marcar') h += tabMarcar();
+    else if (S.tab === 'consultas') h += tabConsultas();
+    else if (S.tab === 'renov') h += tabRenov();
+    else if (S.tab === 'bloq') h += tabBloq();
+    else if (S.tab === 'devol') h += tabDevol();
+    else if (S.tab === 'horario') h += tabHorario();
+    else h += tabCods();
+    return h;
+  }
+  function chipEstado(m) {
+    var c = { pago: ['co', 'Pago'], pendente: ['cn', 'A aguardar pagamento'], realizado: ['cg', 'Realizado'], faltou: ['cr', 'Faltou'] }[m.estado] || ['cn', m.estado];
+    return '<span class="chip ' + c[0] + '">' + c[1] + '</span>';
+  }
+  function slot(m) {
+    var cor = { pago: 'var(--gold)', pendente: 'var(--ink3)', realizado: 'var(--sage)', faltou: 'var(--rose)' }[m.estado] || 'var(--ink3)';
+    var sub = esc(m.telemovel) + ' · ' + (m.tipo === 'renovacao' ? 'Renovação' : 'Obtenção') + (m.lingua !== 'pt' ? ' · ' + LNG[m.lingua] : '') + (m.formando ? ' · formando' : '') + ' · ' + Number(m.valor) + ' €' + (m.metodo_pag && m.metodo_pag !== 'mbway' ? ' · pago no local' : /equipa|WhatsApp|Marcado por/i.test(m.obs || '') ? ' · pela equipa' : ' · pelo site') + (m.remarcacoes ? ' · remarcada' : '');
+    var a = '';
+    if (m.estado === 'pago' && m.data <= S.hoje) a += '<button class="btn btn-sage btn-xs" data-mudar="realizado" data-id="' + m.id + '">Realizado</button><button class="btn btn-out btn-xs" data-mudar="faltou" data-id="' + m.id + '">Faltou</button>';
+    if (m.estado === 'pago' || m.estado === 'faltou') a += '<button class="btn btn-out btn-xs" data-remarcar="' + m.id + '">Remarcar</button>';
+    if (m.estado === 'pago') a += '<button class="btn btn-out btn-xs" data-cancelar="' + m.id + '">Cancelar</button>';
+    if (m.estado === 'realizado') a += '<button class="btn btn-gold btn-xs" data-ficha="' + m.id + '">Ficha e documentos</button>';
+    if (m.estado === 'realizado' || m.estado === 'faltou') a += '<button class="btn btn-out btn-xs" data-mudar="pago" data-id="' + m.id + '">Desfazer</button>';
+    return '<div class="slot"><div class="slot-bar" style="background:' + cor + ';align-self:stretch"></div><div><div class="slot-h">' + hhmm(m.hora) + '</div></div><div class="slot-body" style="cursor:pointer" data-ver="' + m.id + '"><div class="slot-title">' + esc(m.nome) + ' ' + chipEstado(m) + '</div><div class="slot-sub">' + sub + '</div></div><div class="slot-acts">' + a + '</div></div>';
+  }
+  function tabAgenda() {
+    var h = '<div class="ph"><div><h1>Agenda de <em>psicotécnicos</em></h1><p>Marcações do site e da equipa. Toque no nome para ver os detalhes.</p></div><div class="ph-acts"><div class="seg">' +
+      [['hoje', 'Hoje'], ['prox', 'Próximos'], ['ant', 'Últimos 14 dias']].map(function (o) { return '<button data-filtro="' + o[0] + '" class="' + (S.filtro === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') +
+      '</div><button class="btn btn-out btn-sm" id="atualizar">↻</button><button class="btn btn-gold btn-sm" data-ir="marcar">+ Marcar</button></div></div>';
+    if (!S.dias) return h + '<p class="muted">A carregar…</p>';
+    var lista = S.marc.filter(function (m) { return S.filtro === 'hoje' ? m.data === S.hoje : S.filtro === 'prox' ? m.data >= S.hoje : m.data < S.hoje; });
+    if (S.filtro === 'ant') lista = lista.slice().reverse();
+    if (!lista.length) return h + '<div class="card"><p class="muted">' + (S.filtro === 'hoje' ? 'Sem psicotécnicos marcados para hoje.' : 'Sem marcações neste período.') + '</p></div>';
+    var ult = '';
+    lista.forEach(function (m) { if (m.data !== ult) { ult = m.data; h += '<div class="dia-h' + (m.data === S.hoje ? ' hoje' : '') + '">' + (m.data === S.hoje ? 'Hoje · ' : '') + esc(dl(m.data)) + '</div>'; } h += slot(m); });
+    return h;
+  }
+  function precoF() { var f = S.f; return f.lingua !== 'pt' ? 70 : f.formando ? 25 : 35; }
+  function v(k) { return esc(S.campos[k] || ''); }
+  function tabMarcar() {
+    if (S.espera) return ecraEspera();
+    var f = S.f, h = '<div class="ph"><div><h1>Marcar <em>psicotécnico</em></h1><p>O cliente recebe o pedido na app MB WAY e só tem de aprovar. Fica tudo tratado: agenda, fatura e emails.</p></div><div style="font-size:24px;font-weight:600">' + precoF() + ' €</div></div>';
+    h += '<div class="card" style="display:flex;flex-direction:column;gap:16px">';
+    h += '<div class="fgrid"><div class="fg"><label>Tipo</label><div class="seg">' + [['obtencao', 'Obtenção · 1h30'], ['renovacao', 'Renovação · 50 min']].map(function (o) { return '<button data-ftipo="' + o[0] + '" class="' + (f.tipo === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
+    h += '<div class="fg"><label>Língua</label><div class="seg">' + [['pt', 'Português'], ['en', 'Inglês · 70 €'], ['fr', 'Francês · 70 €']].map(function (o) { return '<button data-flingua="' + o[0] + '" class="' + (f.lingua === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div></div></div>';
+    if (f.lingua === 'pt') {
+      h += '<label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="f-formando"' + (f.formando ? ' checked' : '') + '> Formando do Instituto 31 (25 €)</label>';
+      if (f.formando) h += '<div class="fg"><label>Código de formando (opcional)</label><input id="f-codigo" maxlength="13" placeholder="I31-XXXX-XXXX" style="text-transform:uppercase" value="' + v('f-codigo') + '"></div>';
+    }
+    h += '<div class="fg"><label>Dia</label>';
+    if (!S.dias) h += '<p class="muted">A carregar a agenda…</p>';
+    else h += '<div class="dias">' + S.dias.map(function (d, i) { var dt = new Date(d.data + 'T12:00:00'); return '<button type="button" class="dchip' + (f.dia === i ? ' on' : '') + '" data-fdia="' + i + '"' + (d.livres.length ? '' : ' disabled') + '><small>' + DS[dt.getDay()] + '</small><b>' + dt.getDate() + '</b><small>' + MS[dt.getMonth()] + '</small></button>'; }).join('') + '</div>';
+    h += '</div>';
+    if (S.dias && f.dia >= 0 && S.dias[f.dia]) { var d = S.dias[f.dia]; h += '<div class="fg"><label>Hora · ' + esc(dl(d.data)) + '</label><div class="hgrid">' + d.horas.map(function (hr) { return '<button type="button" class="hchip' + (f.hora === hr ? ' on' : '') + '" data-fhora="' + hr + '"' + (d.livres.indexOf(hr) < 0 ? ' disabled' : '') + '>' + hr + '</button>'; }).join('') + '</div></div>'; }
+    h += '<div class="fg"><label>Pagamento</label><div class="seg">' + [['mbway', 'MB WAY (pedido para o telemóvel)'], ['dinheiro', 'Dinheiro'], ['cartao', 'Cartão (TPA)'], ['transferencia', 'Transferência']].map(function (o) { return '<button data-metodo="' + o[0] + '" class="' + (S.metodo === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' + (S.metodo !== 'mbway' ? '<p class="muted" style="margin-top:6px">Confirme que recebeu o valor antes de marcar. A marcação fica paga logo, com fatura e evento no calendário.</p>' : '') + '</div>';
+    h += '<div class="fgrid"><div class="fg full"><label>Nome completo do cliente</label><input id="f-nome" autocomplete="off" value="' + v('f-nome') + '"></div>';
+    h += '<div class="fg"><label>' + (S.metodo === 'mbway' ? 'Telemóvel com MB WAY' : 'Telemóvel') + '</label><input id="f-tel" type="tel" inputmode="tel" placeholder="9xx xxx xxx" value="' + v('f-tel') + '"></div>';
+    h += '<div class="fg"><label>Email (opcional · confirmação)</label><input id="f-email" type="email" autocomplete="off" value="' + v('f-email') + '"></div>';
+    h += '<div class="fg"><label>NIF (opcional · em branco = consumidor final)</label><input id="f-nif" inputmode="numeric" maxlength="9" value="' + v('f-nif') + '"></div></div>';
+    if (S.msg) h += '<div class="alert ar">' + esc(S.msg) + '</div>';
+    var can = !!f.hora && !S.envio;
+    h += '<div><button class="btn btn-gold" id="enviar" style="padding:12px 20px;font-size:15px"' + (can ? '' : ' disabled') + '>' + (S.envio ? 'A enviar…' : !f.hora ? 'Escolha o dia e a hora' : S.metodo === 'mbway' ? 'Enviar pedido MB WAY · ' + precoF() + ' €' : 'Marcar · recebido ' + precoF() + ' € (' + ({ dinheiro: 'dinheiro', cartao: 'cartão', transferencia: 'transferência' })[S.metodo] + ')') + '</button></div>';
+    return h + '</div>';
+  }
+  function ecraEspera() {
+    var u = S.espera, h = '<div class="card espera">';
+    if (u.estado === 'pago') {
+      h += '<span class="chip cg">✓ Pago</span><h2 style="margin-top:10px">Marcação confirmada</h2><p class="muted" style="margin:8px 0">' + esc(u.nome) + ' · ' + esc(dl(u.data)) + ' às ' + esc(u.hora) + ' · ' + u.valor + ' €</p><p class="muted">Já está no Google Calendar, a fatura ficou em rascunho no TOConline' + (u.email ? ' e o cliente recebeu a confirmação por email' : '') + '.</p><button class="btn btn-gold" id="nova" style="margin-top:14px">Nova marcação</button>';
+    } else if (u.estado === 'expirado' || u.estado === 'recusado') {
+      h += '<span class="chip cr">' + (u.estado === 'recusado' ? 'Recusado' : 'Expirou') + '</span><h2 style="margin-top:10px">O pagamento não foi aprovado</h2><p class="muted" style="margin:8px 0">' + (u.estado === 'recusado' ? 'O cliente recusou ou o MB WAY rejeitou o pedido.' : 'O cliente não aprovou a tempo.') + ' A vaga voltou a ficar livre.</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-gold" id="reenviar">Enviar de novo para ' + esc(u.tel) + '</button><button class="btn btn-out" id="editar">Alterar dados ou hora</button></div>';
+    } else {
+      var rest = Math.max(0, Math.round((u.fim - Date.now()) / 1000));
+      var txt = 'Olá ' + u.nome.split(' ')[0] + '! Já está reservado para ' + dl(u.data).toLowerCase() + ' às ' + u.hora + '. Acabámos de lhe enviar um pedido MB WAY de ' + u.valor + ' €: abra a app MB WAY e aprove para confirmar. Instituto 31';
+      h += '<span class="chip co">À espera do cliente</span><h2 style="margin-top:10px">Pedido MB WAY enviado</h2><p class="muted" style="margin-top:6px">' + esc(u.nome) + ' · ' + esc(u.tel) + '<br>' + esc(dl(u.data)) + ' às ' + esc(u.hora) + ' · ' + u.valor + ' €</p><div class="big" id="contador">' + Math.floor(rest / 60) + ':' + ('0' + rest % 60).slice(-2) + '</div><p class="muted">O cliente tem uns 4 minutos para aprovar na app MB WAY. Esta página atualiza sozinha.</p>';
+      h += '<a class="btn btn-sage" style="margin-top:14px" target="_blank" rel="noopener" href="https://wa.me/351' + encodeURIComponent(u.tel) + '?text=' + encodeURIComponent(txt) + '">Avisar o cliente no WhatsApp</a>';
+    }
+    return h + '</div>';
+  }
+  function tabDevol() {
+    var h = '<div class="ph"><div><h1>Devoluções <em>por fazer</em></h1><p>Cancelamentos com mais de 24 horas de antecedência. Faça a transferência no banco e carregue em «Feita» (o IBAN é apagado).</p></div></div>';
+    if (!S.devol) { carregarDevol(); return h + '<p class="muted">A carregar…</p>'; }
+    if (!S.devol.length) return h + '<div class="card"><p class="muted">Não há devoluções pendentes.</p></div>';
+    h += '<div class="card"><div class="tw"><table><thead><tr><th>Cliente</th><th>Marcação</th><th>Valor</th><th>Como devolver</th><th></th></tr></thead><tbody>';
+    S.devol.forEach(function (d) { var balcao = d.metodo_pag === 'dinheiro' || d.metodo_pag === 'cartao'; h += '<tr><td>' + esc(d.nome) + '<br><span class="muted">' + esc(d.telemovel) + '</span></td><td>' + esc(dl(d.data)) + ' ' + hhmm(d.hora) + '</td><td><b>' + Number(d.devolucao_valor) + ' €</b></td><td>' + (balcao ? 'Ao balcão' : 'Transferência para<br><span style="font-family:monospace;font-size:12.5px;color:var(--ink)">' + esc((d.devolucao_iban || '').replace(/(.{4})/g, '$1 ').trim()) + '</span>') + '</td><td style="text-align:right"><button class="btn btn-sage btn-xs" data-devfeita="' + d.id + '">Feita</button></td></tr>'; });
+    return h + '</tbody></table></div></div>';
+  }
+  function tabHorario() {
+    var h = '<div class="ph"><div><h1>Horário e <em>feriados</em></h1><p>Horas em que se fazem psicotécnicos. O site e a marcação da equipa usam este horário.</p></div></div>';
+    if (!S.hor || !S.fer) { carregarHorario(); return h + '<p class="muted">A carregar…</p>'; }
+    var horas = {}; S.hor.forEach(function (x) { horas[hhmm(x.hora)] = 1; });
+    var lista = Object.keys(horas).sort();
+    var DSEM = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']];
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd">Horas por dia da semana <small>toque para ligar ou desligar</small></div><div class="tw"><table><thead><tr><th>Hora</th>' + DSEM.map(function (d) { return '<th style="text-align:center">' + d[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
+    lista.forEach(function (hr) { h += '<tr><td><b>' + hr + '</b></td>' + DSEM.map(function (d) { var x = S.hor.find(function (y) { return y.dia_semana === d[0] && hhmm(y.hora) === hr; }); var on = x && x.ativo; return '<td style="text-align:center"><button class="btn btn-xs ' + (on ? 'btn-sage' : 'btn-out') + '" data-hor="' + d[0] + '|' + hr + '">' + (on ? '✓' : '—') + '</button></td>'; }).join('') + '</tr>'; });
+    h += '</tbody></table></div><div style="display:flex;gap:8px;align-items:flex-end;margin-top:12px"><div class="fg"><label>Nova hora</label><input id="h-nova" type="time" step="300"></div><button class="btn btn-out btn-sm" id="h-add">Acrescentar hora</button></div></div>';
+    h += '<div class="card"><div class="card-hd">Feriados e dias fechados <small>' + S.fer.length + ' próximos</small></div><div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:12px"><div class="fg"><label>Dia</label><input id="f-dia" type="date" min="' + S.hoje + '"></div><div class="fg" style="flex:1"><label>Nome</label><input id="f-nome2" placeholder="ex.: Natal"></div><button class="btn btn-gold btn-sm" id="fer-add">Acrescentar</button></div>';
+    h += S.fer.length ? '<div class="tw"><table><tbody>' + S.fer.map(function (f) { return '<tr><td>' + esc(dl(f.data)) + '</td><td>' + esc(f.nome || '') + '</td><td style="text-align:right"><button class="btn btn-out btn-xs" data-ferdel="' + f.data + '">Retirar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">Sem feriados registados.</p>';
+    return h + '</div>';
+  }
+  function tabBloq() {
+    var h = '<div class="ph"><div><h1>Bloquear <em>horas</em></h1><p>Folgas, férias ou compromissos. As horas bloqueadas deixam de aparecer no site.</p></div></div>';
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd">Novo bloqueio</div><div class="fgrid3"><div class="fg"><label>Dia</label><input type="date" id="b-data" min="' + S.hoje + '"></div><div class="fg"><label>Hora</label><select id="b-hora"><option value="">O dia todo</option>' + ['10:00', '11:00', '12:00', '14:30', '15:30', '16:30'].map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></div><div class="fg"><label>Motivo (interno)</label><input id="b-motivo" placeholder="ex.: férias"></div></div><div style="margin-top:12px"><button class="btn btn-gold" id="b-add">Bloquear</button></div></div>';
+    if (!S.bloq) { carregarBloq(); return h + '<p class="muted">A carregar…</p>'; }
+    h += '<div class="card"><div class="card-hd">Bloqueios marcados <small>' + S.bloq.length + '</small></div>';
+    if (!S.bloq.length) h += '<p class="muted">Não há horas bloqueadas.</p>';
+    else h += '<div class="tw"><table><thead><tr><th>Dia</th><th>Hora</th><th>Motivo</th><th></th></tr></thead><tbody>' + S.bloq.map(function (b) { return '<tr><td>' + esc(dl(b.data)) + '</td><td>' + (b.hora ? hhmm(b.hora) : 'Dia todo') + '</td><td>' + esc(b.motivo || '') + '</td><td style="text-align:right"><button class="btn btn-out btn-xs" data-desbloq="' + b.id + '">Retirar</button></td></tr>'; }).join('') + '</tbody></table></div>';
+    return h + '</div>';
+  }
+  function tabCods() {
+    var h = '<div class="ph"><div><h1>Códigos de <em>formando</em></h1><p>Cada formando do Instituto recebe um código para marcar o psicotécnico a 25 € no site. Cada código só pode ser usado uma vez.</p></div></div>';
+    if (!S.cods) { carregarCods(); return h + '<p class="muted">A carregar…</p>'; }
+    var n = { livre: 0, entregue: 0, usado: 0 };
+    S.cods.forEach(function (c) { if (c.estado === 'usado' || c.estado === 'reservado') n.usado++; else if (c.estado === 'livre' && c.entregue_em) n.entregue++; else if (c.estado === 'livre') n.livre++; });
+    h += '<div class="g3" style="margin-bottom:16px"><div class="stat sage"><div class="stat-v">' + n.livre + '</div><div class="stat-l">Por entregar</div></div><div class="stat gold"><div class="stat-v">' + n.entregue + '</div><div class="stat-l">Entregues, por usar</div></div><div class="stat teal"><div class="stat-v">' + n.usado + '</div><div class="stat-l">Usados</div></div></div>';
+    h += '<div style="margin-bottom:12px"><div class="seg">' + [['livre', 'Por entregar'], ['entregue', 'Entregues'], ['usado', 'Usados']].map(function (o) { return '<button data-codf="' + o[0] + '" class="' + (S.codFiltro === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
+    var lista = S.cods.filter(function (c) { var used = c.estado === 'usado' || c.estado === 'reservado'; return S.codFiltro === 'usado' ? used : S.codFiltro === 'entregue' ? (!used && c.estado === 'livre' && c.entregue_em) : (c.estado === 'livre' && !c.entregue_em); });
+    if (S.codFiltro === 'livre') lista = lista.slice(0, 30);
+    h += '<div class="card"><div class="tw"><table><thead><tr><th>Código</th><th>Formando</th><th>Turma</th><th>' + (S.codFiltro === 'usado' ? 'Usado em' : 'Entregue em') + '</th><th></th></tr></thead><tbody>';
+    if (!lista.length) h += '<tr><td colspan="5" class="muted">Nada nesta lista.</td></tr>';
+    lista.forEach(function (c) {
+      h += '<tr><td style="font-family:monospace;font-size:13px;color:var(--ink)">' + esc(c.codigo) + '</td><td>' + esc(c.nome || '—') + '</td><td>' + esc(c.turma || '—') + '</td><td>' + (S.codFiltro === 'usado' ? (c.usado_em ? new Date(c.usado_em).toLocaleDateString('pt-PT') : '—') : (c.entregue_em ? new Date(c.entregue_em + 'T12:00:00').toLocaleDateString('pt-PT') : '—')) + '</td><td style="text-align:right">' + (S.codFiltro === 'livre' ? '<button class="btn btn-gold btn-xs" data-entregar="' + c.id + '">Entregar</button>' : '') + '</td></tr>';
+    });
+    h += '</tbody></table></div>' + (S.codFiltro === 'livre' ? '<p class="muted" style="margin-top:10px">A mostrar os primeiros 30 códigos por entregar.</p>' : '') + '</div>';
+    return h;
+  }
+
+  // ───────────── modal
+  function modal(html) { document.getElementById('md').innerHTML = html; document.getElementById('mo').classList.add('open'); }
+  function fecharModal() { document.getElementById('mo').classList.remove('open'); }
+  document.getElementById('mo').addEventListener('click', function (e) { if (e.target.id === 'mo' || e.target.closest('[data-fechar]')) fecharModal(); });
+
+  function verMarcacao(id) {
+    var m = S.marc.find(function (x) { return x.id === id; }); if (!m) return;
+    var linhas = [['Quando', dl(m.data) + ' às ' + hhmm(m.hora)], ['Estado', chipEstado(m)], ['Telemóvel', '<a href="tel:+351' + esc(m.telemovel) + '">' + esc(m.telemovel) + '</a> · <a target="_blank" rel="noopener" href="https://wa.me/351' + esc(m.telemovel) + '">WhatsApp</a>'], ['Email', esc(m.email || '—')], ['NIF', esc(m.nif || '— (consumidor final)')], ['Avaliação', (m.tipo === 'renovacao' ? 'Renovação' : 'Obtenção') + ' · ' + LNG[m.lingua] + (m.formando ? ' · formando' : '')], ['Valor', Number(m.valor) + ' € (MB WAY)'], ['Referência', esc(m.order_id || '')], ['Fatura', esc(m.fatura_estado === 'rascunho' ? 'Rascunho na série WEB do TOConline' : m.fatura_estado === 'emitida' ? 'Emitida' : m.fatura_estado === 'erro' ? 'Erro ao criar — ver TOConline' : '—')], ['Pagamento', esc(({ mbway: 'MB WAY', dinheiro: 'Dinheiro ao balcão', cartao: 'Cartão ao balcão', transferencia: 'Transferência' })[m.metodo_pag] || '—')], ['Remarcações', m.remarcacoes ? m.remarcacoes + (m.justificacao ? ' · ' + esc(m.justificacao) : '') + (m.justificacao_ficheiro ? ' <button class="btn btn-out btn-xs" data-comprov="' + esc(m.justificacao_ficheiro) + '">Ver comprovativo</button>' : '') : '—'], ['Notas', esc(m.obs || '—')]];
+    modal('<div class="md-hd"><div><h2>' + esc(m.nome) + '</h2></div><button class="md-x" data-fechar>✕</button></div><div class="md-body">' + linhas.map(function (l) { return '<div class="info-row"><div class="info-lbl">' + l[0] + '</div><div class="info-val">' + l[1] + '</div></div>'; }).join('') + '</div>');
+  }
+
+  /* ---------- ficha da consulta e documentos ---------- */
+  var CP_P = [['nome', 'Nome completo', 'text', 2], ['nasc', 'Data de nascimento', 'date'], ['nif', 'NIF', 'text'], ['nac', 'Nacionalidade', 'text'], ['nat', 'Naturalidade', 'text'], ['doc_num', 'N.º do cartão de cidadão', 'text'], ['doc_val', 'Validade do cartão', 'date'], ['morada', 'Morada', 'text', 2], ['cp', 'Código postal', 'text'], ['loc', 'Localidade', 'text'], ['tel', 'Telemóvel', 'text'], ['email', 'Email', 'text'], ['habilitacoes', 'Habilitações', 'text'], ['carta_num', 'N.º da carta', 'text'], ['carta_emitida', 'Carta emitida por', 'text'], ['carta_cats', 'Categorias da carta', 'text'], ['carta_vg1', 'Carta válida até (Grupo 1)', 'date'], ['carta_vg2', 'Carta válida até (Grupo 2)', 'date'], ['carta_restricoes', 'Restrições na carta', 'text']];
+  var CP_C = [['cats_g1', 'Apto Grupo 1 · categorias', 'text'], ['cats_g2', 'Apto Grupo 2 · categorias', 'text'], ['restricoes_texto', 'Restrições/adaptações (códigos)', 'text'], ['obs', 'Observações no certificado', 'text', 2]];
+  function abrirFicha(id) {
+    var m = S.marc.find(function (x) { return x.id === id; }); if (!m) return;
+    modal('<div class="md-hd"><div><h2>Ficha · ' + esc(m.nome) + '</h2></div><button class="md-x" data-fechar>✕</button></div><div class="md-body"><p class="muted">A carregar…</p></div>');
+    sb.from('marcacoes_psi').select('pessoa_id,consulta_id').eq('id', id).single().then(function (r) {
+      var mk = r.data || {};
+      var pP = mk.pessoa_id ? sb.from('pessoas').select('*').eq('id', mk.pessoa_id).maybeSingle().then(function (x) { return x.data; }) : procurarPessoa(m);
+      var pC = mk.consulta_id ? sb.from('consultas_psi').select('*').eq('id', mk.consulta_id).maybeSingle().then(function (x) { return x.data; }) : Promise.resolve(null);
+      return Promise.all([pP, pC]).then(function (v) {
+        var P = v[0], C = v[1];
+        S.ficha = { id: id, m: m, ligada: !!mk.pessoa_id, achada: !mk.pessoa_id && !!P, P: P || { nome: m.nome, tel: m.telemovel, email: m.email, nif: m.nif, nac: 'Portuguesa', carta_emitida: 'IMT' }, C: C || { resultado: 'apto' }, busca: null };
+        desenharFicha();
+      });
+    }).catch(function () { toast('Não foi possível abrir a ficha.', 'warn'); });
+  }
+
+
+  /* ---------- renovações: cartas e certificados de formação a caducar ---------- */
+  var CERTS = [['cam', 'CAM (FCC/FCD)'], ['tvde', 'TVDE'], ['adr', 'ADR'], ['tcc', 'TCC (crianças)'], ['cmt', 'Táxi (CMT)']];
+  var CERT_NOME = { cam: 'CAM', tvde: 'TVDE', adr: 'ADR', tcc: 'TCC', cmt: 'Táxi' };
+  var CERT_PAG = { cam: 'Curso-CAM-Mercadorias-Continua.html', tvde: 'Curso-TVDE-Continua.html', adr: 'Curso-ADR-Base-Reciclagem.html', tcc: 'Curso-TCC-Continua.html', cmt: 'Curso-Taxi-Continua.html' };
+  var MES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function addDiasISO(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function dataRenov(x) { if (!x.aprox) return x.d.split('-').reverse().join('/'); var p = x.d.split('-'); return MES_PT[+p[1] - 1] + ' ' + p[0]; }
+  function carregarRenov() {
+    var de = addDiasISO(S.hoje, -30), ate = addDiasISO(S.hoje, S.renovJanela || 120);
+    if (S.renovTipo === 'form') {
+      sb.from('certificados').select('id,pessoa_id,tipo,curso,concluido_em,aproximado,valido_ate,pessoas(id,nome,tel,email,obs_interna,opt_out)').gte('valido_ate', de).lte('valido_ate', ate).order('valido_ate').limit(500).then(function (r) {
+        var C = r.data || [], ids = C.map(function (c) { return c.pessoa_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        if (!ids.length) { S.renov = []; render(); return; }
+        Promise.all([sb.from('certificados').select('pessoa_id,tipo,valido_ate').in('pessoa_id', ids), sb.from('lembretes_enviados').select('pessoa_id,tipo,validade,marco,enviado_em').in('pessoa_id', ids)]).then(function (v) {
+          var mx = {}; (v[0].data || []).forEach(function (x) { var k = x.pessoa_id + '|' + x.tipo; if (!mx[k] || x.valido_ate > mx[k]) mx[k] = x.valido_ate; });
+          var env = {}; (v[1].data || []).forEach(function (x) { var k = x.pessoa_id + '|' + x.tipo + '|' + x.validade; if (!env[k] || x.marco < env[k]) env[k] = x.marco; });
+          S.renov = C.filter(function (c) { return c.pessoas && mx[c.pessoa_id + '|' + c.tipo] <= c.valido_ate; }).map(function (c) { return { p: c.pessoas, cert: c, tipo: c.tipo, d: c.valido_ate, aprox: c.aproximado, auto: env[c.pessoa_id + '|' + c.tipo + '|' + c.valido_ate] }; });
+          render();
+        });
+      });
+      return;
+    }
+    Promise.all([sb.from('pessoas').select('id,nome,tel,email,carta_vg1,carta_vg2,carta_cats,data_ultima_psi,obs_interna,opt_out')
+      .or('and(carta_vg1.gte.' + de + ',carta_vg1.lte.' + ate + '),and(carta_vg2.gte.' + de + ',carta_vg2.lte.' + ate + ')').limit(400),
+      sb.from('lembretes_enviados').select('pessoa_id,tipo,validade,marco').like('tipo', 'carta_%').gte('validade', de)]).then(function (v) {
+        var env = {}; (v[1].data || []).forEach(function (x) { var k = x.pessoa_id + '|' + x.tipo + '|' + x.validade; if (!env[k] || x.marco < env[k]) env[k] = x.marco; });
+        var L = [];
+        (v[0].data || []).forEach(function (p) {
+          [['1', p.carta_vg1], ['2', p.carta_vg2]].forEach(function (g) { if (g[1] && g[1] >= de && g[1] <= ate) L.push({ p: p, g: g[0], d: g[1], auto: env[p.id + '|carta_g' + g[0] + '|' + g[1]] }); });
+        });
+        L.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+        S.renov = L; render();
+      });
+  }
+  function msgRenov(x) {
+    var n = String(x.p.nome || '').split(' ')[0];
+    if (x.cert) return 'Olá ' + n + ', fala o Instituto 31. Pelos nossos registos, o seu certificado ' + CERT_NOME[x.tipo] + (x.aprox ? ' caduca por volta de ' + dataRenov(x) : (x.d < S.hoje ? ' caducou a ' : ' caduca a ') + dataRenov(x)) + '. Para não ficar impedido de trabalhar, faça a formação contínua antes dessa data. Veja as próximas turmas: https://instituto31.pt/' + CERT_PAG[x.tipo] + ' ou responda a esta mensagem. Obrigado!';
+    return 'Olá ' + n + ', fala o Instituto 31. A validade da sua carta de condução (Grupo ' + x.g + ') ' + (x.d < S.hoje ? 'terminou a ' : 'termina a ') + dataRenov(x) + '. Se precisar da avaliação psicológica (psicotécnico) para a renovação, pode marcar aqui: https://instituto31.pt/Psicotecnicos.html?tipo=renovacao ou responder a esta mensagem. Obrigado!';
+  }
+  function etiquetaRenov(x) { return x.cert ? 'Certificado ' + CERT_NOME[x.tipo] : 'Grupo ' + x.g; }
+  function tabRenov() {
+    var form = S.renovTipo === 'form';
+    var h = '<div class="ph"><div><h1>' + (form ? 'Formações a <em>renovar</em>' : 'Cartas a <em>renovar</em>') + '</h1><p>' + (form ? 'Certificados (CAM, TVDE, ADR, TCC, Táxi) a caducar. Quem tem email recebe o aviso automático aos 120, 60 e 15 dias; os outros contacte daqui.' : 'Pessoas da base com a carta a caducar. Quem tem email recebe o aviso automático; os outros contacte daqui, a mensagem já vai escrita.') + '</p></div><div class="ph-acts">'
+      + '<div class="seg">' + [['carta', 'Cartas'], ['form', 'Formações']].map(function (o) { return '<button data-rtipo="' + o[0] + '" class="' + ((S.renovTipo || 'carta') === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'
+      + '<div class="seg">' + [[60, '60 dias'], [120, '4 meses'], [180, '6 meses']].map(function (o) { return '<button data-rjan="' + o[0] + '" class="' + ((S.renovJanela || 120) === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'
+      + '<button class="btn btn-gold btn-sm" data-rturma="1">+ Registar turma concluída</button></div></div>';
+    if (!S.renov) { carregarRenov(); return h + '<p class="muted">A carregar…</p>'; }
+    if (!S.renov.length) return h + '<div class="card"><p class="muted">Ninguém ' + (form ? 'com certificados' : 'com a carta') + ' a caducar neste período.</p></div>';
+    var semEmail = S.renov.filter(function (x) { return !/@/.test(x.p.email || ''); }).length;
+    h += '<p class="muted" style="margin:0 0 10px;font-size:13px">' + S.renov.length + ' a caducar · ' + (S.renov.length - semEmail) + ' com email (aviso automático) · <b>' + semEmail + ' sem email</b> para contactar por WhatsApp</p>';
+    return h + '<div class="card" style="padding:0">' + S.renov.map(function (x, i) {
+      var p = x.p, venc = x.d < S.hoje, tel = String(p.tel || '').replace(/\D/g, '').replace(/^351/, ''), feito = new RegExp('Renovação avisada[^·]*\\(' + etiquetaRenov(x) + '\\)').test(p.obs_interna || '');
+      var a = '';
+      if (/^9\d{8}$/.test(tel)) a += '<a class="btn btn-sage btn-xs" target="_blank" rel="noopener" data-rcont="' + i + '" href="https://wa.me/351' + tel + '?text=' + encodeURIComponent(msgRenov(x)) + '">WhatsApp</a>';
+      if (p.email) a += '<a class="btn btn-out btn-xs" data-rcont="' + i + '" href="mailto:' + esc(p.email) + '?subject=' + encodeURIComponent(x.cert ? 'Renovação do certificado ' + CERT_NOME[x.tipo] : 'Renovação da carta de condução') + '&body=' + encodeURIComponent(msgRenov(x)) + '">Email</a>';
+      if (!a) a = '<span class="muted" style="font-size:12px">sem contacto</span>';
+      var chips = '<span class="chip ' + (venc ? 'cr' : 'co') + '">' + esc(etiquetaRenov(x)) + (venc ? ' · caducado' : '') + '</span>';
+      if (x.aprox) chips += ' <span class="chip co">data aproximada</span>';
+      if (x.auto) chips += ' <span class="chip cg">email automático (' + x.auto + ' dias)</span>';
+      if (feito) chips += ' <span class="chip cg">avisado</span>';
+      if (p.opt_out) chips += ' <span class="chip">não quer avisos</span>';
+      var sub = x.cert ? esc(x.cert.curso || '') + (x.cert.concluido_em ? ' · curso de ' + x.cert.concluido_em.split('-').reverse().join('/') : '') : esc(p.carta_cats || '') + (p.data_ultima_psi ? ' · último psicotécnico ' + p.data_ultima_psi.split('-').reverse().join('/') : '');
+      return '<div class="slot"><div class="slot-bar" style="background:' + (venc ? 'var(--rose)' : 'var(--gold)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:13px">' + esc(dataRenov(x)) + '</div></div><div class="slot-body"><div class="slot-title">' + esc(p.nome) + ' ' + chips + '</div><div class="slot-sub">' + sub + '</div></div><div class="slot-acts">' + a + '</div></div>';
+    }).join('') + '</div><p class="muted" style="font-size:12px;margin-top:8px">Ao carregar em WhatsApp ou Email, a pessoa fica marcada como «avisado» na ficha.</p>';
+  }
+  /* registar a conclusão de uma turma: cria os certificados com a data real */
+  function abrirTurma() { S.turma = { tipo: 'cam', curso: '', data: S.hoje, pessoas: [], busca: null, q: '' }; desenharTurma(); }
+  function lerTurma() { var t = S.turma; ['tipo', 'curso', 'data'].forEach(function (k) { var e = document.getElementById('t-' + k); if (e) t[k] = e.value.trim(); }); var q = document.getElementById('t-q'); if (q) t.q = q.value; }
+  function desenharTurma() {
+    var t = S.turma, nOk = t.pessoas.filter(function (p) { return p.ok !== false; }).length, nNao = t.pessoas.length - nOk;
+    var h = '<div class="md-hd"><div><h2>Registar turma concluída</h2><p class="muted" style="margin:2px 0 0">Junte todos os formandos da turma e tire o visto a quem não teve aproveitamento. Só quem tem o visto recebe o certificado (válido 5 anos), o aviso de renovação e o email a pedir avaliação.</p></div><button class="md-x" data-fechar>✕</button></div><div class="md-body">';
+    h += '<div class="fgrid"><div class="fg"><label>Formação</label><select id="t-tipo">' + CERTS.map(function (c) { return '<option value="' + c[0] + '"' + (t.tipo === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></div>'
+      + '<div class="fg"><label>Data de conclusão</label><input id="t-data" type="date" max="' + S.hoje + '" value="' + esc(t.data) + '"></div>'
+      + '<div class="fg" style="grid-column:1/-1"><label>Curso (como aparece no certificado)</label><input id="t-curso" placeholder="ex.: CAM mercadorias · formação contínua" value="' + esc(t.curso) + '"></div></div>';
+    h += '<h3 style="margin:16px 0 8px;font-size:14px">Formandos (' + t.pessoas.length + ')</h3>';
+    h += t.pessoas.length ? '<div style="border:1px solid var(--border);border-radius:var(--r2);margin-bottom:10px">' + t.pessoas.map(function (p, i) { var ok = p.ok !== false; return '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px' + (i ? ';border-top:1px solid var(--border)' : '') + '"><label style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;font-size:13.5px"><input type="checkbox" data-tok="' + p.id + '"' + (ok ? ' checked' : '') + ' style="width:18px;height:18px"><span' + (ok ? '' : ' style="color:var(--muted);text-decoration:line-through"') + '>' + esc(p.nome) + '</span></label><span class="chip ' + (ok ? 'cg' : 'cr') + '">' + (ok ? 'com aproveitamento' : 'sem aproveitamento') + '</span><a href="#" data-ttira="' + p.id + '" title="Tirar da lista" style="text-decoration:none;color:var(--muted)">✕</a></div>'; }).join('') + '</div>' : '<p class="muted" style="margin:0 0 10px">Ainda nenhum. Procure abaixo e carregue no nome para acrescentar.</p>';
+    h += '<div style="display:flex;gap:8px"><input id="t-q" placeholder="Nome ou NIF" value="' + esc(t.q) + '" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px"><button class="btn btn-out btn-sm" data-tbusca="1">Procurar</button></div>';
+    if (t.busca) h += '<div style="margin-top:6px">' + (t.busca.length ? t.busca.map(function (p) { var ja = t.pessoas.some(function (x) { return x.id === p.id; }); return '<button class="btn btn-out btn-xs" style="margin:2px"' + (ja ? ' disabled' : '') + ' data-tpoe="' + p.id + '">' + esc(p.nome) + (p.nif ? ' · ' + esc(p.nif) : '') + '</button>'; }).join('') : '<span class="muted">Nenhuma ficha encontrada.</span>') + '</div>';
+    h += '<div style="margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn btn-gold btn-sm" data-tguardar="1"' + (t.pessoas.length ? '' : ' disabled') + '>Guardar turma</button><span class="muted" style="font-size:12.5px">' + nOk + ' com aproveitamento' + (nNao ? ' · ' + nNao + ' sem' : '') + '</span></div></div>';
+    modal(h);
+  }
+  function guardarTurma(btn) {
+    lerTurma(); var t = S.turma;
+    if (!t.data) { toast('Falta a data de conclusão.', 'warn'); return; }
+    btn.disabled = true;
+    var curso = t.curso || CERTS.find(function (c) { return c[0] === t.tipo; })[1], dtxt = t.data.split('-').reverse().join('/');
+    var ok = t.pessoas.filter(function (p) { return p.ok !== false; }), nao = t.pessoas.filter(function (p) { return p.ok === false; });
+    var linhas = ok.map(function (p) { return { pessoa_id: p.id, tipo: t.tipo, curso: curso, concluido_em: t.data, aproximado: false, origem: 'gestao' }; });
+    var pc = linhas.length ? sb.from('certificados').upsert(linhas, { onConflict: 'pessoa_id,tipo,concluido_em' }) : Promise.resolve({ error: null });
+    Promise.resolve(pc).then(function (r) {
+      if (r.error) throw r.error;
+      // quem não teve aproveitamento fica anotado na ficha
+      return Promise.all(nao.map(function (p) {
+        return sb.from('pessoas').select('obs_interna').eq('id', p.id).single().then(function (x) {
+          var nota = ((x.data && x.data.obs_interna) ? x.data.obs_interna + '\n' : '') + 'Sem aproveitamento: ' + curso + ' (' + dtxt + ')';
+          return sb.from('pessoas').update({ obs_interna: nota }).eq('id', p.id);
+        });
+      }));
+    }).then(function () {
+      fecharModal(); toast(linhas.length + ' com aproveitamento' + (nao.length ? ', ' + nao.length + ' sem (anotado na ficha)' : '') + '.'); S.renov = null; render();
+    }).catch(function (er) { btn.disabled = false; toast('Não foi possível guardar: ' + (er.message || er), 'warn'); });
+  }
+  /* ---------- empresas: propostas B2B ---------- */
+  function confirmarAprov(n) { return n > 0; }
+  var EMP_GRUPO = { cliente_antigo: ['Já foi cliente', 'cg'], motoristas_nossos: ['Motoristas nossos', 'co'], nova: ['Nova', ''] };
+  var EMP_EST = { por_enviar: 'Por enviar', enviado: 'Enviado', respondeu: 'Respondeu', interessada: 'Interessada', sair: 'Não quer', erro: 'Erro' };
+  function carregarEmpresas() {
+    sb.from('empresas').select('id,nome,nif,cae,concelho,trabalhadores,email,tel,grupo,aprovado,estado,enviado_em,opt_out').order('trabalhadores', { ascending: false, nullsFirst: false }).limit(2000).then(function (r) { S.emp = r.data || []; render(); });
+  }
+  function pagEmpresas() {
+    var h = '<div class="ph"><div><h1>Empresas a <em>contactar</em></h1><p>Transportadoras e frotas da zona. Aprove as que devem receber a proposta: saem até 40 por dia útil, às 9h, do geral@ com o seu nome.</p></div></div>';
+    if (!S.emp) { carregarEmpresas(); return h + '<p class="muted">A carregar…</p>'; }
+    var L = S.emp, f = S.empF || 'todas';
+    var cont = function (fn) { return L.filter(fn).length; };
+    var porAprovar = L.filter(function (x) { return !x.aprovado && x.estado === 'por_enviar' && !x.opt_out && /@/.test(x.email || ''); });
+    h += '<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">' + [['Empresas', L.length], ['Com email', cont(function (x) { return /@/.test(x.email || ''); })], ['Aprovadas por enviar', cont(function (x) { return x.aprovado && x.estado === 'por_enviar'; })], ['Enviadas', cont(function (x) { return x.estado !== 'por_enviar' && x.estado !== 'erro'; })], ['Interessadas', cont(function (x) { return x.estado === 'interessada' || x.estado === 'respondeu'; })]].map(function (k) { return '<div class="card" style="padding:12px 14px"><div class="muted" style="font-size:12px">' + k[0] + '</div><div style="font-size:22px;font-weight:600">' + k[1] + '</div></div>'; }).join('') + '</div>';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><div class="seg">' + [['todas', 'Todas'], ['cliente_antigo', 'Já clientes'], ['motoristas_nossos', 'Motoristas nossos'], ['nova', 'Novas'], ['seguir', 'A seguir']].map(function (o) { return '<button data-empf="' + o[0] + '" class="' + (f === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' + (porAprovar.length ? '<button class="btn btn-gold btn-sm" data-empaprtodas="1">Aprovar ' + porAprovar.length + ' com email</button>' : '') + '</div>';
+    var V = L.filter(function (x) { return f === 'todas' ? true : f === 'seguir' ? (x.estado === 'respondeu' || x.estado === 'interessada' || x.estado === 'enviado') : x.grupo === f; });
+    if (!V.length) return h + '<div class="card"><p class="muted">' + (L.length ? 'Nenhuma empresa neste filtro.' : 'Ainda não há empresas. A lista do eInforma entra aqui.') + '</p></div>';
+    h += '<div class="card" style="padding:0">' + V.slice(0, 300).map(function (x) {
+      var g = EMP_GRUPO[x.grupo] || ['', ''], tel = String(x.tel || '').replace(/\D/g, '').replace(/^351/, '');
+      var acts = (x.estado === 'por_enviar' && !x.opt_out ? '<label style="font-size:12.5px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" data-empapr="' + x.id + '"' + (x.aprovado ? ' checked' : '') + (/@/.test(x.email || '') ? '' : ' disabled') + '> enviar</label>' : '<select data-empest="' + x.id + '" style="font-size:12px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg)">' + Object.keys(EMP_EST).map(function (k) { return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + EMP_EST[k] + '</option>'; }).join('') + '</select>') + (/^[29]\d{8}$/.test(tel) ? ' <a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a>' : '');
+      return '<div class="slot"><div class="slot-bar" style="background:' + (x.estado === 'interessada' || x.estado === 'respondeu' ? 'var(--sage)' : x.estado === 'por_enviar' ? 'var(--gold)' : 'var(--border)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:12px">' + (x.trabalhadores != null ? x.trabalhadores + ' trab.' : '—') + '</div></div><div class="slot-body"><div class="slot-title">' + esc(x.nome) + (g[0] ? ' <span class="chip ' + g[1] + '">' + g[0] + '</span>' : '') + ' <span class="chip">' + esc(EMP_EST[x.estado] || x.estado) + '</span></div><div class="slot-sub">' + [x.concelho, x.cae ? 'CAE ' + x.cae : '', x.nif ? 'NIF ' + x.nif : '', x.email || 'sem email'].filter(Boolean).map(esc).join(' · ') + (x.enviado_em ? ' · enviado ' + x.enviado_em.slice(0, 10).split('-').reverse().join('/') : '') + '</div></div><div class="slot-acts">' + acts + '</div></div>';
+    }).join('') + '</div>' + (V.length > 300 ? '<p class="muted" style="margin-top:8px">A mostrar 300 de ' + V.length + '.</p>' : '');
+    return h;
+  }
+
+  // ───────────── pessoas (base de dados)
+  function dt(x) { return x ? String(x).slice(0, 10).split('-').reverse().join('/') : '—'; }
+  function pagPessoas() {
+    var h = '<div class="ph"><div><h1>Base de <em>pessoas</em></h1><p>Procure qualquer cliente ou formando por nome, NIF, telemóvel ou email. Abra a ficha para ver o histórico e corrigir dados.</p></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px"><input id="pq" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px" placeholder="Nome, NIF, telemóvel ou email" value="' + esc(S.pq || '') + '"><button class="btn btn-gold btn-sm" data-pbusca="1">Procurar</button>' + (S.pq ? '<button class="btn btn-out btn-sm" data-plimpa="1">Limpar</button>' : '') + '</div></div>';
+    if (!S.pess) { carregarPessoas(); return h + '<p class="muted">A carregar…</p>'; }
+    if (!S.pess.length) return h + '<div class="card"><p class="muted">Nenhuma pessoa encontrada.</p></div>';
+    h += '<div class="card" style="padding:0">' + S.pess.map(function (p) {
+      return '<div class="slot" style="cursor:pointer" data-pabrir="' + p.id + '"><div class="slot-bar" style="background:var(--teal);align-self:stretch"></div><div class="slot-body"><div class="slot-title">' + esc(p.nome || '—') + '</div><div class="slot-sub">' + [p.nif ? 'NIF ' + p.nif : '', p.tel, p.email, p.loc, p.ultima_psi ? 'último psicotécnico ' + dt(p.ultima_psi) : ''].filter(Boolean).map(esc).join(' · ') + '</div></div><div class="slot-acts"><button class="btn btn-out btn-xs" data-pabrir="' + p.id + '">Abrir</button></div></div>';
+    }).join('') + '</div>' + (S.pess.length >= 60 ? '<p class="muted" style="margin-top:8px">A mostrar 60 resultados. Afine a pesquisa para encontrar outras pessoas.</p>' : '');
+    return h;
+  }
+  function carregarPessoas() {
+    var q = (S.pq || '').trim().replace(/[%_,()]/g, ''), b = sb.from('pessoas_resumo').select('id,nome,nif,tel,email,loc,ultima_psi').limit(60);
+    if (!q) b = b.order('updated_at', { ascending: false });
+    else if (/@/.test(q)) b = b.ilike('email', '%' + q + '%');
+    else if (/^[\d\s+]{6,}$/.test(q)) { var n = q.replace(/\D/g, '').replace(/^351/, ''); b = b.or('nif.eq.' + n + ',tel.ilike.%' + n + '%'); }
+    else b = b.ilike('nome', '%' + q + '%').order('nome');
+    b.then(function (r) { S.pess = r.data || []; if (r.error) toast('Erro na pesquisa: ' + r.error.message, 'warn'); render(); });
+  }
+  function abrirPessoa(id) {
+    modal('<div class="md-hd"><div><h2>Ficha</h2></div><button class="md-x" data-fechar>✕</button></div><div class="md-body"><p class="muted">A carregar…</p></div>');
+    var q = function (t, sel, ord) { return sb.from(t).select(sel).eq('pessoa_id', id).order(ord, { ascending: false }).limit(50).then(function (r) { return Array.isArray(r.data) ? r.data : []; }); };
+    Promise.all([
+      sb.from('pessoas').select('*').eq('id', id).single().then(function (r) { return r.data; }),
+      q('consultas_psi', 'id,data,tipo,resultado,cats_g1,cats_g2', 'data'),
+      q('marcacoes_psi', 'id,data,hora,estado,valor,tipo', 'data'),
+      q('certificados', 'id,tipo,curso,concluido_em,valido_ate,aproximado', 'concluido_em'),
+      q('inscricoes', 'id,estado,valor_pago,created_at,turmas(nome,curso,ini)', 'created_at'),
+      q('faturas', 'id,num,descricao,total,estado,data_emissao,pdf_url', 'created_at'),
+      q('emails_log', 'id,tipo,assunto,estado,created_at', 'created_at')
+    ]).then(function (v) {
+      if (!v[0]) { toast('Pessoa não encontrada.', 'warn'); fecharModal(); return; }
+      S.pf = { P: v[0], cons: v[1], marc: v[2], certs: v[3], insc: v[4], fat: v[5], mails: v[6] };
+      desenharPessoa();
+    }).catch(function (e) { console.error(e); toast('Não foi possível abrir a ficha.', 'warn'); });
+  }
+  function desenharPessoa() {
+    var f = S.pf, P = f.P, tel = String(P.tel || '').replace(/\D/g, '').replace(/^351/, '');
+    var h = '<div class="md-hd"><div><h2>' + esc(P.nome || 'Ficha') + '</h2><p class="muted" style="margin:2px 0 0">' + [P.nif ? 'NIF ' + P.nif : '', P.tel, P.email].filter(Boolean).map(esc).join(' · ') + '</p></div><button class="md-x" data-fechar>✕</button></div><div class="md-body">';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + (tel ? '<a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a><a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="https://wa.me/351' + tel + '">WhatsApp</a>' : '') + (P.email ? '<a class="btn btn-out btn-xs" href="mailto:' + esc(P.email) + '">Email</a>' : '') + '</div>';
+    var sec = function (t, L, fn) { return '<h3 style="margin:18px 0 6px;font-size:14px">' + t + ' <span class="muted" style="font-weight:400">(' + L.length + ')</span></h3>' + (L.length ? '<div style="font-size:13.5px">' + L.map(function (x) { return '<div style="padding:5px 0;border-bottom:1px solid var(--border)">' + fn(x) + '</div>'; }).join('') + '</div>' : '<p class="muted" style="margin:0">Nada registado.</p>'); };
+    h += sec('Psicotécnicos', f.cons, function (c) { return '<b>' + dt(c.data) + '</b> · ' + (c.tipo === 'obtencao' ? 'Obtenção' : 'Renovação') + ' · ' + (c.resultado === 'inapto' ? 'Inapto' : 'Apto') + [c.cats_g1, c.cats_g2].filter(Boolean).map(function (x) { return ' · ' + esc(x); }).join('') + ' <button class="btn btn-out btn-xs" data-cabrir="' + c.id + '">Abrir consulta</button>'; });
+    var futuras = f.marc.filter(function (m) { return m.data >= S.hoje; });
+    if (futuras.length) h += sec('Marcações futuras', futuras, function (m) { return '<b>' + dt(m.data) + '</b> às ' + hhmm(m.hora) + ' · ' + esc(m.estado) + ' · ' + Number(m.valor) + ' €'; });
+    h += sec('Certificados de formação', f.certs, function (c) { return '<b>' + esc(CERT_NOME[c.tipo] || c.tipo) + '</b> · ' + esc(c.curso || '') + ' · concluído ' + (c.aproximado ? '(aprox.) ' : '') + dt(c.concluido_em) + ' · válido até ' + dt(c.valido_ate); });
+    h += sec('Inscrições em cursos', f.insc, function (i) { var t = i.turmas || {}; return '<b>' + esc(t.curso || t.nome || 'Curso') + '</b>' + (t.ini ? ' · início ' + dt(t.ini) : '') + ' · ' + esc(i.estado || '—') + (i.valor_pago ? ' · pago ' + Number(i.valor_pago) + ' €' : ''); });
+    h += sec('Faturas', f.fat, function (x) { return '<b>' + esc(x.num || 'rascunho') + '</b> · ' + dt(x.data_emissao) + ' · ' + esc(x.descricao || '') + ' · ' + (x.total != null ? Number(x.total).toFixed(2) + ' €' : '') + ' · ' + esc(x.estado || '') + (x.pdf_url ? ' <a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="' + esc(x.pdf_url) + '">PDF</a>' : ''); });
+    h += sec('Emails enviados', f.mails.slice(0, 15), function (m) { return dt(m.created_at) + ' · ' + esc(m.assunto || m.tipo) + (m.estado && m.estado !== 'enviado' ? ' · <span style="color:var(--rose)">' + esc(m.estado) + '</span>' : ''); });
+    h += '<h3 style="margin:20px 0 8px;font-size:14px">Dados</h3><div class="fgrid">' + CP_P.map(function (c) { return campo('pp-', c, P); }).join('') + '<div class="fg" style="grid-column:1/-1"><label>Notas internas</label><textarea id="pp-obs" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px;font:inherit">' + esc(P.obs || '') + '</textarea></div></div>';
+    h += '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-gold btn-sm" data-pguardar="1">Guardar alterações</button></div></div>';
+    modal(h);
+  }
+  function guardarPessoa(btn) {
+    var f = S.pf; if (!f) return; var d = {};
+    CP_P.forEach(function (c) { var e = document.getElementById('pp-' + c[0]); if (e) d[c[0]] = e.value.trim() || null; });
+    var o = document.getElementById('pp-obs'); if (o) d.obs = o.value.trim() || null;
+    if (!d.nome || d.nome.length < 3) { toast('Falta o nome.', 'warn'); return; }
+    if (btn) btn.disabled = true;
+    sb.from('pessoas').update(d).eq('id', f.P.id).select('*').single().then(function (r) {
+      if (btn) btn.disabled = false;
+      if (r.error) { toast('Não foi possível guardar: ' + r.error.message, 'warn'); return; }
+      f.P = r.data; toast('Ficha guardada.'); S.pess = null; desenharPessoa();
+    });
+  }
+
+  // ───────────── pré-inscrições do site
+  var PI_EST = { novo: 'Novo', contactado: 'Contactado', inscrito: 'Inscrito', desistiu: 'Desistiu' };
+  var PI_TIPO = { pre_inscricao: 'Pré-inscrição', aviso_abertura: 'Avisar abertura', contacto: 'Contacto', empresa: 'Empresa' };
+  function pagPre() {
+    var h = '<div class="ph"><div><h1>Pré-inscrições e <em>pedidos</em></h1><p>Tudo o que chega pelos formulários do site. Ligue, mude o estado e não deixe ninguém sem resposta.</p></div></div>';
+    if (!S.pre) { sb.from('pedidos_site').select('*').order('created_at', { ascending: false }).limit(400).then(function (r) { S.pre = r.data || []; render(); }); return h + '<p class="muted">A carregar…</p>'; }
+    var L = S.pre, f = S.preF || 'novo';
+    var n = function (k) { return L.filter(function (x) { return (x.estado || 'novo') === k; }).length; };
+    h += '<div class="seg" style="margin-bottom:12px">' + [['novo', 'Por tratar (' + n('novo') + ')'], ['contactado', 'Contactados (' + n('contactado') + ')'], ['inscrito', 'Inscritos (' + n('inscrito') + ')'], ['desistiu', 'Desistiram (' + n('desistiu') + ')'], ['todos', 'Todos (' + L.length + ')']].map(function (o) { return '<button data-pref="' + o[0] + '" class="' + (f === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    var V = L.filter(function (x) { return f === 'todos' || (x.estado || 'novo') === f; });
+    if (!V.length) return h + '<div class="card"><p class="muted">' + (L.length ? 'Nada neste separador.' : 'Ainda não chegou nenhum pedido pelo site. Quando alguém preencher uma pré-inscrição, aparece aqui e recebe também um email no geral@.') + '</p></div>';
+    h += '<div class="card" style="padding:0">' + V.map(function (x) {
+      var tel = String(x.telemovel || '').replace(/\D/g, '').replace(/^351/, ''), dd = x.dados || {};
+      var extra = Object.keys(dd).filter(function (k) { return dd[k] != null && dd[k] !== ''; }).map(function (k) { return k.replace(/_/g, ' ') + ': ' + (typeof dd[k] === 'object' ? JSON.stringify(dd[k]) : dd[k]); }).join(' · ');
+      return '<div class="slot"><div class="slot-bar" style="background:' + ((x.estado || 'novo') === 'novo' ? 'var(--gold)' : x.estado === 'inscrito' ? 'var(--sage)' : 'var(--border)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:12px">' + dt(x.created_at) + '</div></div><div class="slot-body"><div class="slot-title">' + esc(x.nome || '—') + ' <span class="chip">' + esc(PI_TIPO[x.tipo] || x.tipo) + '</span>' + (x.curso ? ' <span class="chip">' + esc(x.curso) + '</span>' : '') + '</div><div class="slot-sub">' + [x.telemovel, x.email, x.turma ? 'turma ' + x.turma : '', extra].filter(Boolean).map(esc).join(' · ') + '</div></div><div class="slot-acts">' + (/^[29]\d{8}$/.test(tel) ? '<a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a> <a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="https://wa.me/351' + tel + '">WhatsApp</a> ' : '') + '<select data-piest="' + x.id + '" style="font-size:12px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg)">' + Object.keys(PI_EST).map(function (k) { return '<option value="' + k + '"' + ((x.estado || 'novo') === k ? ' selected' : '') + '>' + PI_EST[k] + '</option>'; }).join('') + '</select></div></div>';
+    }).join('') + '</div>';
+    return h;
+  }
+  function tabConsultas() {
+    var h = '<div class="ph"><div><h1>Consultas <em>realizadas</em></h1><p>Todas as consultas registadas, de qualquer data. Abra uma para emitir de novo o relatório, o certificado ou a 2.ª via.</p></div><div class="ph-acts"><button class="btn btn-gold btn-sm" data-cantiga="1">+ Consulta antiga</button></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px"><input id="cq" class="fg" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px" placeholder="Procurar por nome ou NIF" value="' + esc(S.cq || '') + '"><button class="btn btn-out btn-sm" data-cbusca="1">Procurar</button>' + (S.cq ? '<button class="btn btn-out btn-sm" data-climpa="1">Limpar</button>' : '') + '</div></div>';
+    if (!S.consultas) { carregarConsultas(); return h + '<p class="muted">A carregar…</p>'; }
+    if (!S.consultas.length) return h + '<div class="card"><p class="muted">' + (S.cq ? 'Nenhuma consulta encontrada para esta pesquisa. Se a consulta é antiga e nunca foi registada, use «+ Consulta antiga».' : 'Ainda não há consultas registadas.') + '</p></div>';
+    return h + '<div class="card" style="padding:0">' + S.consultas.map(function (c) {
+      var p = c.pessoas || {};
+      return '<div class="slot" style="cursor:pointer" data-cabrir="' + c.id + '"><div class="slot-bar" style="background:' + (c.resultado === 'inapto' ? 'var(--rose)' : 'var(--sage)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:13px">' + esc(c.data.split('-').reverse().join('/')) + '</div></div><div class="slot-body"><div class="slot-title">' + esc(p.nome || '—') + '</div><div class="slot-sub">' + (p.nif ? 'NIF ' + esc(p.nif) + ' · ' : '') + (c.resultado === 'inapto' ? 'Inapto' : 'Apto') + [c.cats_g1, c.cats_g2].filter(Boolean).map(function (x) { return ' · ' + esc(x); }).join('') + '</div></div><div class="slot-acts"><button class="btn btn-out btn-xs" data-cabrir="' + c.id + '">Abrir</button></div></div>';
+    }).join('') + '</div>' + (S.consultas.length >= 60 ? '<p class="muted" style="margin-top:8px">A mostrar as 60 mais recentes. Use a pesquisa para encontrar outras.</p>' : '');
+  }
+  function carregarConsultas() {
+    var q = (S.cq || '').trim(), sel = 'id,data,resultado,cats_g1,cats_g2,pessoa_id,pessoas(nome,nif)';
+    var base = function () { return sb.from('consultas_psi').select(sel).order('data', { ascending: false }).limit(60); };
+    var pr = !q ? base() : sb.from('pessoas').select('id').limit(200)[/^\d{6,}$/.test(q) ? 'eq' : 'ilike'](/^\d{6,}$/.test(q) ? 'nif' : 'nome', /^\d{6,}$/.test(q) ? q : '%' + q.replace(/[%_]/g, '') + '%').then(function (r) { var ids = (r.data || []).map(function (x) { return x.id; }); return ids.length ? base().in('pessoa_id', ids) : { data: [] }; });
+    Promise.resolve(pr).then(function (r) { S.consultas = r.data || []; render(); });
+  }
+  function abrirConsulta(cid) {
+    sb.from('consultas_psi').select('*, pessoas(*)').eq('id', cid).single().then(function (r) {
+      if (r.error || !r.data) { toast('Não foi possível abrir.', 'warn'); return; }
+      var C = r.data, P = C.pessoas || {}; delete C.pessoas;
+      S.ficha = { id: null, m: null, data: C.data, tipo: C.tipo || 'renovacao', P: P, C: C, ligada: true, busca: null };
+      sb.from('marcacoes_psi').select('id').eq('consulta_id', cid).limit(1).then(function (x) { if (x.data && x.data[0]) S.ficha.id = x.data[0].id; });
+      desenharFicha();
+    });
+  }
+  function consultaAntiga() { S.ficha = { id: null, m: null, data: '', tipo: 'renovacao', P: { nac: 'Portuguesa', carta_emitida: 'IMT' }, C: { resultado: 'apto' }, busca: null }; desenharFicha(); }
+  function procurarPessoa(m) {
+    var q = sb.from('pessoas').select('*').limit(1);
+    if (m.nif) return q.eq('nif', m.nif).then(function (x) { return (x.data || [])[0] || porTel(); });
+    return porTel();
+    function porTel() { return m.telemovel ? sb.from('pessoas').select('*').eq('tel', m.telemovel).ilike('nome', '%' + String(m.nome).split(' ')[0] + '%').limit(1).then(function (x) { return (x.data || [])[0] || null; }) : Promise.resolve(null); }
+  }
+  function campo(pref, c, obj) {
+    var v = obj[c[0]] == null ? '' : obj[c[0]];
+    return '<div class="fg"' + (c[3] === 2 ? ' style="grid-column:1/-1"' : '') + '><label>' + c[1] + '</label><input id="' + pref + c[0] + '" type="' + c[2] + '" value="' + esc(v) + '"></div>';
+  }
+  function lerFicha() {
+    var f = S.ficha; if (!f) return;
+    CP_P.forEach(function (c) { var e = document.getElementById('fp-' + c[0]); if (e) f.P[c[0]] = e.value.trim() || null; });
+    CP_C.forEach(function (c) { var e = document.getElementById('fc-' + c[0]); if (e) f.C[c[0]] = e.value.trim() || null; });
+    var r = document.querySelector('input[name="fc-res"]:checked'); if (r) f.C.resultado = r.value;
+    var fd = document.getElementById('fc-data'); if (fd) f.data = fd.value; var ft = document.getElementById('fc-tipo'); if (ft) f.tipo = ft.value;
+  }
+  function desenharFicha() {
+    var f = S.ficha, m = f.m, h = '<div class="md-hd"><div><h2>' + (m ? 'Ficha · ' + esc(m.nome) : f.C.id ? 'Consulta · ' + esc(f.P.nome || '') : 'Consulta antiga') + '</h2>' + (m ? '<p class="muted" style="margin:2px 0 0">' + esc(dl(m.data)) + ' às ' + hhmm(m.hora) + ' · ' + (m.tipo === 'renovacao' ? 'Renovação' : 'Obtenção') + '</p>' : '') + '</div><button class="md-x" data-fechar>✕</button></div><div class="md-body">';
+    if (!m) h += '<div class="fgrid" style="margin-bottom:12px"><div class="fg"><label>Data da consulta</label><input id="fc-data" type="date" max="' + S.hoje + '" value="' + esc(f.data || '') + '"></div><div class="fg"><label>Tipo</label><select id="fc-tipo">' + [['obtencao', 'Obtenção'], ['renovacao', 'Renovação']].map(function (o) { return '<option value="' + o[0] + '"' + (f.tipo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>';
+    if (f.achada) h += '<div class="alert aw">Encontrei uma ficha já existente com estes dados (<b>' + esc(f.P.nome) + '</b>). Confirme que é a mesma pessoa; se não for, <a href="#" data-fnova>comece uma ficha nova</a>.</div>';
+    else if (!f.P.id) h += '<div class="fg"><label>Já tem ficha? Procure por nome ou NIF</label><div style="display:flex;gap:8px"><input id="f-busca" placeholder="Nome ou NIF" value="' + esc(f.buscaQ || '') + '"><button class="btn btn-out btn-sm" data-fbusca="1">Procurar</button></div>' + (f.busca ? '<div style="margin-top:6px">' + (f.busca.length ? f.busca.map(function (p) { return '<button class="btn btn-out btn-xs" style="margin:2px" data-fescolhe="' + p.id + '">' + esc(p.nome) + (p.nif ? ' · ' + esc(p.nif) : '') + '</button>'; }).join('') : '<span class="muted">Nenhuma ficha encontrada. Preencha abaixo.</span>') + '</div>' : '') + '</div>';
+    h += '<h3 style="margin:16px 0 8px;font-size:14px">Dados da pessoa</h3><div class="fgrid">' + CP_P.map(function (c) { return campo('fp-', c, f.P); }).join('') + '</div>';
+    h += '<h3 style="margin:18px 0 8px;font-size:14px">Parecer</h3><div style="display:flex;gap:18px;margin-bottom:10px;font-size:13.5px">' + [['apto', 'Apto'], ['inapto', 'Inapto']].map(function (o) { return '<label><input type="radio" name="fc-res" value="' + o[0] + '"' + (f.C.resultado === o[0] ? ' checked' : '') + '> ' + o[1] + '</label>'; }).join('') + '</div>';
+    h += '<div class="fgrid">' + CP_C.map(function (c) { return campo('fc-', c, f.C); }).join('') + '</div>';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button class="btn btn-gold btn-sm" data-fguardar="1">Guardar ficha</button></div>';
+    h += '<h3 style="margin:20px 0 8px;font-size:14px">Documentos</h3><p class="muted" style="margin:0 0 8px">Guarda a ficha e descarrega o Word preenchido.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' + [['relatorio', 'Relatório'], ['certificado', 'Certificado'], ['certificado2', 'Certificado · 2.ª via'], ['consentimento', 'Consentimento']].map(function (d) { return '<button class="btn btn-out btn-sm" data-fdoc="' + d[0] + '">' + d[1] + '</button>'; }).join('') + '</div>';
+    h += '<p class="muted" style="font-size:12px;margin-top:8px">A 2.ª via é igual ao certificado, mas sem local, data, assinatura e vinheta.</p>';
+    if (f.P.id) {
+      h += '<h3 style="margin:20px 0 8px;font-size:14px">Certificados de formação</h3>';
+      if (!f.certs) { sb.from('certificados').select('id,tipo,curso,concluido_em,aproximado,valido_ate').eq('pessoa_id', f.P.id).order('concluido_em', { ascending: false }).then(function (r) { if (S.ficha === f) { f.certs = r.data || []; lerFicha(); desenharFicha(); } }); h += '<p class="muted">A carregar…</p>'; }
+      else {
+        h += f.certs.length ? '<div style="font-size:13.5px;margin-bottom:10px">' + f.certs.map(function (c) { return '<div style="padding:4px 0;border-bottom:1px solid var(--border)"><b>' + esc(CERT_NOME[c.tipo] || c.tipo) + '</b> · ' + esc(c.curso || '') + ' · concluído ' + (c.aproximado ? '<span class="muted">(aprox.)</span> ' : '') + c.concluido_em.split('-').reverse().join('/') + ' · válido até ' + c.valido_ate.split('-').reverse().join('/') + '</div>'; }).join('') + '</div>' : '<p class="muted" style="margin:0 0 8px">Sem certificados registados.</p>';
+        h += '<div class="fgrid"><div class="fg"><label>Formação</label><select id="fk-tipo">' + CERTS.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') + '</select></div><div class="fg"><label>Data de conclusão</label><input id="fk-data" type="date" max="' + S.hoje + '"></div></div><div style="margin-top:8px"><button class="btn btn-out btn-sm" data-fcert="1">Acrescentar certificado</button></div>';
+      }
+    }
+    h += '</div>';
+    modal(h);
+  }
+  function guardarCertFicha(btn) {
+    var f = S.ficha, tp = document.getElementById('fk-tipo').value, dt = document.getElementById('fk-data').value;
+    if (!dt) { toast('Escolha a data de conclusão.', 'warn'); return; }
+    lerFicha(); btn.disabled = true;
+    sb.from('certificados').upsert({ pessoa_id: f.P.id, tipo: tp, curso: CERTS.find(function (c) { return c[0] === tp; })[1], concluido_em: dt, aproximado: false, origem: 'gestao' }, { onConflict: 'pessoa_id,tipo,concluido_em' }).then(function (r) {
+      if (r.error) { btn.disabled = false; toast('Não foi possível: ' + r.error.message, 'warn'); return; }
+      toast('Certificado registado.'); f.certs = null; S.renov = null; desenharFicha();
+    });
+  }
+  function guardarFicha() {
+    lerFicha(); var f = S.ficha, P = f.P, C = f.C;
+    if (!P.nome || P.nome.length < 3) return Promise.reject(new Error('Falta o nome.'));
+    var dataC = f.m ? f.m.data : f.data; if (!dataC) return Promise.reject(new Error('Falta a data da consulta.'));
+    var dp = {}; CP_P.forEach(function (c) { dp[c[0]] = P[c[0]] == null ? null : P[c[0]]; });
+    if (!f.P.data_ultima_psi || f.P.data_ultima_psi < dataC) dp.data_ultima_psi = dataC;
+    var auto = PsiDocs.dividir(P.carta_cats); dp.carta_cats_g1 = auto[0] || null; dp.carta_cats_g2 = auto[1] || null;
+    var gp = P.id ? sb.from('pessoas').update(dp).eq('id', P.id).select('*').single() : sb.from('pessoas').insert(dp).select('*').single();
+    return gp.then(function (r) {
+      if (r.error) throw r.error; f.P = r.data;
+      var dc = { pessoa_id: f.P.id, data: dataC, hora: f.m ? hhmm(f.m.hora) : (C.hora || null), tipo: f.m ? f.m.tipo : f.tipo, categorias: P.carta_cats, resultado: C.resultado, cats_g1: C.cats_g1, cats_g2: C.cats_g2, restricoes_texto: C.restricoes_texto, restricoes: C.restricoes_texto ? C.restricoes_texto.split(/[,;\s]+/).filter(Boolean) : null, obs: C.obs, vg1: P.carta_vg1, vg2: P.carta_vg2 }; if (f.m) { dc.valor = f.m.valor; dc.pago = true; }
+      return C.id ? sb.from('consultas_psi').update(dc).eq('id', C.id).select('*').single() : sb.from('consultas_psi').insert(dc).select('*').single();
+    }).then(function (r) {
+      if (r.error) throw r.error; f.C = r.data; S.consultas = null;
+      if (!f.id) return { error: null };
+      return sb.from('marcacoes_psi').update({ pessoa_id: f.P.id, consulta_id: f.C.id }).eq('id', f.id);
+    }).then(function (r) { if (r.error) throw r.error; f.ligada = true; f.achada = false; });
+  }
+  var JSZIP_URL = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+  function jszip() { if (window.JSZip) return Promise.resolve(window.JSZip); return new Promise(function (ok, ko) { var s = document.createElement('script'); s.src = JSZIP_URL; s.onload = function () { ok(window.JSZip); }; s.onerror = ko; document.head.appendChild(s); }); }
+  function descarregarDoc(tipo, btn) {
+    btn.disabled = true;
+    guardarFicha().then(function () {
+      var f = S.ficha, D = Object.assign({}, f.P, { cats_g1: f.C.cats_g1, cats_g2: f.C.cats_g2, resultado: f.C.resultado, restricoes: f.C.restricoes_texto, obs: f.C.obs, data: f.C.data });
+      return Promise.all([jszip(), fetch('modelos/' + PsiDocs.MODELOS[tipo]).then(function (r) { if (!r.ok) throw new Error('modelo em falta'); return r.arrayBuffer(); })]).then(function (v) {
+        return PsiDocs.preencher(tipo, v[1], D, v[0]);
+      }).then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = PsiDocs.nomeFicheiro(tipo, D); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+        btn.disabled = false; toast('Ficha guardada e documento descarregado.');
+      });
+    }).catch(function (e) { btn.disabled = false; toast('Não foi possível: ' + (e.message || e), 'warn'); });
+  }
+  function horasAte(m) { var t = Date.parse(m.data + 'T' + hhmm(m.hora) + ':00'); return (t - Date.now()) / 3600000; }
+  function pedirCancelar(id) {
+    var m = S.marc.find(function (x) { return x.id === id; }); if (!m) return;
+    var h = horasAte(m), devolve = h >= 24, balcao = m.metodo_pag === 'dinheiro' || m.metodo_pag === 'cartao';
+    var corpo = '<div class="md-body">';
+    if (devolve) {
+      corpo += '<div class="alert as">Faltam mais de 24 horas: <b>devolve-se o valor todo (' + Number(m.valor) + ' €)</b>.' + (balcao ? ' Pagou ao balcão: devolva ao balcão.' : ' A devolução é por transferência: peça o IBAN ao cliente.') + '</div>';
+      if (!balcao) corpo += '<div class="fg" style="margin-bottom:12px"><label>IBAN do cliente</label><input id="c-iban" placeholder="PT50 0000 0000 0000 0000 0000 0" autocomplete="off" style="text-transform:uppercase"></div>';
+    } else {
+      corpo += '<div class="alert ar">Faltam menos de 24 horas: <b>não há devolução</b>. Se o cliente tiver uma justificação, pode <b>remarcar uma vez</b> em vez de cancelar.</div><div style="margin-bottom:12px"><button class="btn btn-out btn-sm" data-remarcar="' + id + '">Remarcar em vez de cancelar</button></div>';
+    }
+    corpo += '<div class="fg"><label>Motivo (interno)</label><input id="c-motivo" placeholder="ex.: pediu para cancelar por telefone"></div><p class="muted" style="margin-top:10px">A vaga volta a ficar livre, o evento sai do Google Calendar e o rascunho da fatura é anulado.</p></div>';
+    modal('<div class="md-hd"><div><h2>Cancelar marcação</h2><p>' + esc(m.nome) + ' · ' + esc(dl(m.data)) + ' às ' + hhmm(m.hora) + ' · ' + Number(m.valor) + ' €</p></div><button class="md-x" data-fechar>✕</button></div>' + corpo + '<div class="md-foot"><button class="btn btn-out" data-fechar>Voltar</button><button class="btn btn-rose" data-confcancel="' + id + '">' + (devolve ? 'Cancelar e registar devolução' : 'Cancelar sem devolução') + '</button></div>');
+  }
+  function pedirRemarcar(id) {
+    var m = S.marc.find(function (x) { return x.id === id; }); if (!m) return;
+    var fora = m.estado === 'faltou' || horasAte(m) < 24;
+    S.remarc = { id: id, fora: fora, dia: -1, hora: '' };
+    desenharRemarcar();
+  }
+  function desenharRemarcar() {
+    var r = S.remarc, m = S.marc.find(function (x) { return x.id === r.id; }); if (!m) return;
+    var just = (document.getElementById('r-just') || {}).value || r.just || '';
+    var h = '<div class="md-hd"><div><h2>Remarcar</h2><p>' + esc(m.nome) + ' · agora: ' + esc(dl(m.data)) + ' às ' + hhmm(m.hora) + '</p></div><button class="md-x" data-fechar>✕</button></div><div class="md-body">';
+    if (r.fora && m.remarcacoes) h += '<div class="alert ar">Esta marcação já foi remarcada uma vez fora do prazo. Não pode voltar a ser remarcada sem novo pagamento.</div>';
+    else if (r.fora) h += '<div class="alert aw">' + (m.estado === 'faltou' ? 'O cliente faltou.' : 'Faltam menos de 24 horas.') + ' Só pode remarcar <b>uma vez</b> e com justificação.</div>';
+    else h += '<div class="alert as">Faltam mais de 24 horas: remarcação sem custos.</div>';
+    h += '<div class="fg"><label>Novo dia</label><div class="dias">' + (S.dias || []).map(function (d, i) { var dt = new Date(d.data + 'T12:00:00'); return '<button type="button" class="dchip' + (r.dia === i ? ' on' : '') + '" data-rdia="' + i + '"' + (d.livres.length ? '' : ' disabled') + '><small>' + DS[dt.getDay()] + '</small><b>' + dt.getDate() + '</b><small>' + MS[dt.getMonth()] + '</small></button>'; }).join('') + '</div></div>';
+    if (r.dia >= 0) { var d = S.dias[r.dia]; h += '<div class="fg" style="margin-top:12px"><label>Nova hora</label><div class="hgrid">' + d.horas.map(function (x) { return '<button type="button" class="hchip' + (r.hora === x ? ' on' : '') + '" data-rhora="' + x + '"' + (d.livres.indexOf(x) < 0 ? ' disabled' : '') + '>' + x + '</button>'; }).join('') + '</div></div>'; }
+    if (r.fora) h += '<div class="fg" style="margin-top:12px"><label>Justificação</label><input id="r-just" value="' + esc(just) + '" placeholder="ex.: doença, com atestado"></div><div class="fg" style="margin-top:10px"><label>Comprovativo (opcional · fica numa pasta privada)</label><input id="r-fich" type="file" accept="image/*,application/pdf"></div>';
+    h += '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input type="checkbox" id="r-avisar" checked> Enviar email ao cliente com a nova data' + (m.email ? '' : ' (não tem email)') + '</label></div>';
+    h += '<div class="md-foot"><button class="btn btn-out" data-fechar>Voltar</button><button class="btn btn-gold" data-confremarcar="1"' + (r.hora && !(r.fora && m.remarcacoes) ? '' : ' disabled') + '>Remarcar</button></div>';
+    modal(h);
+  }
+  function entregarCodigo(id) {
+    var c = S.cods.find(function (x) { return x.id === id; }); if (!c) return;
+    modal('<div class="md-hd"><div><h2>Entregar código ' + esc(c.codigo) + '</h2><p>Registe a quem foi entregue. O formando usa-o na marcação do site.</p></div><button class="md-x" data-fechar>✕</button></div><div class="md-body"><div class="fgrid"><div class="fg full"><label>Nome do formando</label><input id="e-nome"></div><div class="fg"><label>Turma</label><input id="e-turma" placeholder="ex.: TVDE dez/2026"></div></div></div><div class="md-foot"><button class="btn btn-out" data-fechar>Voltar</button><button class="btn btn-gold" data-confentregar="' + id + '">Guardar</button></div>');
+  }
+
+  function confirmarRemarcar(btn) {
+    var r = S.remarc, d = S.dias[r.dia], just = (document.getElementById('r-just') || {}).value || '', fi = document.getElementById('r-fich'), avisar = (document.getElementById('r-avisar') || {}).checked !== false;
+    if (r.fora && just.trim().length < 5) { toast('Escreva a justificação.', 'warn'); return; }
+    btn.disabled = true;
+    var sobe = Promise.resolve(null);
+    if (r.fora && fi && fi.files && fi.files[0]) {
+      var f = fi.files[0], cam = r.id + '/' + Date.now() + '-' + f.name.replace(/[^\w.\-]+/g, '_');
+      sobe = sb.storage.from('justificacoes').upload(cam, f).then(function (x) { if (x.error) throw x.error; return cam; });
+    }
+    sobe.then(function (cam) {
+      return fn('remarcar', { id: r.id, data: d.data, hora: r.hora, justificacao: just, ficheiro: cam, avisar: avisar });
+    }).then(function (j) {
+      if (!j.ok) { btn.disabled = false; toast(j.erro || 'Não foi possível remarcar.', 'warn'); return; }
+      fecharModal(); S.remarc = null; toast('Remarcada para ' + dl(d.data) + ' às ' + r.hora + (j.google === false ? ' · confira o Google Calendar' : '') + '.'); carregarAgenda();
+    }).catch(function (e) { btn.disabled = false; toast('Erro ao enviar o comprovativo: ' + (e.message || e), 'warn'); });
+  }
+  function mudarHora(chave) {
+    var p = chave.split('|'), dsem = +p[0], hr = p[1];
+    var x = S.hor.find(function (y) { return y.dia_semana === dsem && hhmm(y.hora) === hr; });
+    var q = x ? sb.from('psi_horarios').update({ ativo: !x.ativo }).eq('id', x.id) : sb.from('psi_horarios').insert({ dia_semana: dsem, hora: hr, ativo: true });
+    q.then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { S.hor = null; render(); carregarAgenda(); } });
+  }
+
+  // ───────────── ações
+  function guardarCampos() { ['f-nome', 'f-tel', 'f-email', 'f-nif', 'f-codigo'].forEach(function (k) { var e = document.getElementById(k); if (e) S.campos[k] = e.value; }); }
+  function enviar(dados) {
+    S.envio = true; S.msg = ''; render();
+    fn('marcar', dados).then(function (j) {
+      S.envio = false;
+      if (j._s === 401) { sair(); return; }
+      if (!j.id) { S.msg = j.erro || 'Não foi possível enviar.'; if (j._s === 409) { S.f.hora = ''; carregarAgenda(); } render(); return; }
+      S.espera = { id: j.id, nome: dados.nome, tel: dados.telemovel, data: dados.data, hora: dados.hora, valor: j.valor, email: dados.email, dados: dados, fim: Date.now() + 240000, estado: j.estado || 'pendente' };
+      if (j.estado === 'pago') { S.campos = {}; S.f.hora = ''; carregarAgenda(); render(); return; }
+      render(); poll();
+    }).catch(function () { S.envio = false; S.msg = 'Sem ligação. Tente de novo.'; render(); });
+  }
+  function poll() {
+    clearTimeout(S.timer);
+    if (!S.espera || S.espera.estado !== 'pendente') return;
+    fn('estado', { id: S.espera.id }).then(function (j) {
+      if (!S.espera) return;
+      if (j.estado && j.estado !== 'pendente') { S.espera.estado = j.estado; if (j.estado === 'pago') { S.campos = {}; S.f.hora = ''; carregarAgenda(); } render(); return; }
+      S.timer = setTimeout(poll, 4000);
+    }).catch(function () { S.timer = setTimeout(poll, 6000); });
+  }
+  setInterval(function () { var c = document.getElementById('contador'); if (c && S.espera) { var r = Math.max(0, Math.round((S.espera.fim - Date.now()) / 1000)); c.textContent = Math.floor(r / 60) + ':' + ('0' + r % 60).slice(-2); } }, 1000);
+
+  root.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.piest) { var pi = e.target.dataset.piest, pv = e.target.value; sb.from('pedidos_site').update({ estado: pv }).eq('id', pi).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { var x = S.pre.find(function (y) { return y.id === pi; }); if (x) x.estado = pv; toast('Guardado.'); render(); } }); return; } if (e.target.dataset && e.target.dataset.empest) { var es = e.target.dataset.empest, v = e.target.value; sb.from('empresas').update({ estado: v, opt_out: v === 'sair' }).eq('id', es).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { var x = S.emp.find(function (y) { return y.id === es; }); if (x) { x.estado = v; x.opt_out = v === 'sair'; } toast('Guardado.'); render(); } }); return; } if (e.target.id === 'f-formando') { guardarCampos(); S.f.formando = e.target.checked; render(); } });
+  root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pq') { S.pq = e.target.value; S.pess = null; render(); } });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-pbusca],[data-plimpa],[data-pabrir],[data-pguardar],[data-pref],[data-empf],[data-empaprtodas],[data-empapr],[data-tok],[data-rtipo],[data-rturma],[data-tbusca],[data-tpoe],[data-ttira],[data-tguardar],[data-fcert],[data-rjan],[data-rcont],[data-cantiga],[data-cbusca],[data-climpa],[data-cabrir],[data-ficha],[data-fguardar],[data-fdoc],[data-fbusca],[data-fescolhe],[data-fnova],[data-comprov],[data-metodo],[data-remarcar],[data-rdia],[data-rhora],[data-confremarcar],[data-devfeita],[data-hor],[data-ferdel],#h-add,#fer-add,[data-pag],[data-tab],[data-filtro],[data-ir],[data-ftipo],[data-flingua],[data-fdia],[data-fhora],[data-mudar],[data-cancelar],[data-confcancel],[data-ver],[data-desbloq],[data-codf],[data-entregar],[data-confentregar],#enviar,#nova,#reenviar,#editar,#sair,#mudarpass,#burger,#atualizar,#b-add');
+    if (!t) return;
+    var d = t.dataset;
+    if (d.rjan) { S.renovJanela = +d.rjan; S.renov = null; render(); return; }
+    if (d.rtipo) { S.renovTipo = d.rtipo; S.renov = null; render(); return; }
+    if (d.rturma) { abrirTurma(); return; }
+    if (d.tbusca) { lerTurma(); var tq = (S.turma.q || '').trim(); if (tq.length < 3) { toast('Escreva pelo menos 3 letras.', 'warn'); return; } var tqq = sb.from('pessoas').select('id,nome,nif').limit(10); (/^\d{6,}$/.test(tq) ? tqq.eq('nif', tq) : tqq.ilike('nome', '%' + tq.replace(/[%_]/g, '') + '%')).then(function (r) { S.turma.busca = r.data || []; desenharTurma(); }); return; }
+    if (d.tpoe) { lerTurma(); var tp = (S.turma.busca || []).find(function (p) { return p.id === d.tpoe; }); if (tp) { S.turma.pessoas.push(tp); S.turma.q = ''; S.turma.busca = null; } desenharTurma(); return; }
+    if (d.ttira) { e.preventDefault(); lerTurma(); S.turma.pessoas = S.turma.pessoas.filter(function (p) { return p.id !== d.ttira; }); desenharTurma(); return; }
+    if (d.pbusca) { var pqe = document.getElementById('pq'); S.pq = pqe ? pqe.value : ''; S.pess = null; render(); return; }
+    if (d.plimpa) { S.pq = ''; S.pess = null; render(); return; }
+    if (d.pabrir) { abrirPessoa(d.pabrir); return; }
+    if (d.pguardar) { guardarPessoa(t); return; }
+    if (d.pref) { S.preF = d.pref; render(); return; }
+    if (d.empf) { S.empF = d.empf; render(); return; }
+    if (d.empapr) { var ea = S.emp.find(function (x) { return x.id === d.empapr; }); if (ea) { ea.aprovado = t.checked; sb.from('empresas').update({ aprovado: t.checked }).eq('id', ea.id).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); render(); }); } return; }
+    if (d.empaprtodas) { var ids = S.emp.filter(function (x) { return !x.aprovado && x.estado === 'por_enviar' && !x.opt_out && /@/.test(x.email || ''); }).map(function (x) { return x.id; }); if (!confirmarAprov(ids.length)) return; t.disabled = true; sb.from('empresas').update({ aprovado: true }).in('id', ids).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else toast(ids.length + ' aprovadas. Saem até 40 por dia útil.'); S.emp = null; render(); }); return; }
+    if (d.tok) { lerTurma(); var po = S.turma.pessoas.find(function (p) { return p.id === d.tok; }); if (po) po.ok = t.checked; desenharTurma(); return; }
+    if (d.tguardar) { guardarTurma(t); return; }
+    if (d.fcert) { guardarCertFicha(t); return; }
+    if (d.rcont) { var xr = S.renov[+d.rcont]; if (xr) { var nota = (xr.p.obs_interna ? xr.p.obs_interna + ' · ' : '') + 'Renovação avisada ' + S.hoje.split('-').reverse().join('/') + ' (' + etiquetaRenov(xr) + ')'; xr.p.obs_interna = nota; sb.from('pessoas').update({ obs_interna: nota }).eq('id', xr.p.id).then(function () { render(); }); } return; }
+    if (d.cantiga) { consultaAntiga(); return; }
+    if (d.cabrir) { abrirConsulta(d.cabrir); return; }
+    if (d.cbusca) { S.cq = (document.getElementById('cq') || {}).value || ''; S.consultas = null; render(); return; }
+    if (d.climpa) { S.cq = ''; S.consultas = null; render(); return; }
+    if (d.ficha) { abrirFicha(d.ficha); return; }
+    if (d.fguardar) { t.disabled = true; guardarFicha().then(function () { t.disabled = false; toast('Ficha guardada.'); desenharFicha(); }).catch(function (er) { t.disabled = false; toast('Não foi possível guardar: ' + (er.message || er), 'warn'); }); return; }
+    if (d.fdoc) { descarregarDoc(d.fdoc, t); return; }
+    if (d.fbusca) { lerFicha(); var q = (document.getElementById('f-busca').value || '').trim(); S.ficha.buscaQ = q; if (q.length < 3) { toast('Escreva pelo menos 3 letras.', 'warn'); return; } var qq = sb.from('pessoas').select('*').limit(8); (/^\d{6,}$/.test(q) ? qq.eq('nif', q) : qq.ilike('nome', '%' + q.replace(/[%_]/g, '') + '%')).then(function (r) { S.ficha.busca = r.data || []; desenharFicha(); }); return; }
+    if (d.fescolhe) { lerFicha(); var pe = (S.ficha.busca || []).find(function (p) { return p.id === d.fescolhe; }); if (pe) { S.ficha.P = pe; S.ficha.busca = null; desenharFicha(); } return; }
+    if (d.fnova) { e.preventDefault(); var m0 = S.ficha.m || {}; S.ficha.P = { nome: m0.nome, tel: m0.telemovel, email: m0.email, nif: m0.nif, nac: 'Portuguesa', carta_emitida: 'IMT' }; S.ficha.achada = false; desenharFicha(); return; }
+    if (d.comprov) { sb.storage.from('justificacoes').createSignedUrl(d.comprov, 300).then(function (r) { if (r.error || !r.data) toast('Não foi possível abrir o comprovativo.', 'warn'); else window.open(r.data.signedUrl, '_blank', 'noopener'); }); return; }
+    if (d.metodo) { guardarCampos(); S.metodo = d.metodo; render(); return; }
+    if (d.remarcar) { fecharModal(); if (!S.dias) carregarAgenda(); pedirRemarcar(d.remarcar); return; }
+    if (d.rdia) { S.remarc.just = (document.getElementById('r-just') || {}).value; S.remarc.dia = +d.rdia; S.remarc.hora = ''; desenharRemarcar(); return; }
+    if (d.rhora) { S.remarc.just = (document.getElementById('r-just') || {}).value; S.remarc.hora = d.rhora; desenharRemarcar(); return; }
+    if (d.confremarcar) { confirmarRemarcar(t); return; }
+    if (d.devfeita) { t.disabled = true; fn('devolucao_feita', { id: d.devfeita }).then(function (j) { if (!j.ok) toast(j.erro || 'Erro.', 'warn'); else { toast('Devolução registada.'); carregarDevol(); } }); return; }
+    if (d.hor) { mudarHora(d.hor); return; }
+    if (d.ferdel) { sb.from('feriados').delete().eq('data', d.ferdel).then(function (r) { if (r.error) toast('Não foi possível retirar.', 'warn'); else { toast('Retirado.'); S.fer = null; render(); carregarAgenda(); } }); return; }
+    if (t.id === 'fer-add') { var fd = document.getElementById('f-dia').value, fnm = document.getElementById('f-nome2').value.trim(); if (!fd) { toast('Escolha o dia.', 'warn'); return; } sb.from('feriados').upsert({ data: fd, nome: fnm || null }).then(function (r) { if (r.error) toast('Não foi possível guardar: ' + r.error.message, 'warn'); else { toast('Guardado.'); S.fer = null; render(); carregarAgenda(); } }); return; }
+    if (t.id === 'h-add') { var hn = document.getElementById('h-nova').value; if (!hn) { toast('Escolha a hora.', 'warn'); return; } var linhas = [1, 2, 3, 4, 5].map(function (dsem) { return { dia_semana: dsem, hora: hn, ativo: false }; }); sb.from('psi_horarios').upsert(linhas, { onConflict: 'dia_semana,hora', ignoreDuplicates: true }).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { toast('Hora acrescentada (desligada). Ligue os dias.', 'info'); S.hor = null; render(); } }); return; }
+    if (d.pag) { S.pag = d.pag; document.getElementById('sb') && document.getElementById('sb').classList.remove('open'); render(); }
+    else if (d.tab) { if (d.tab !== 'marcar' && S.tab === 'marcar') guardarCampos(); S.tab = d.tab; render(); }
+    else if (d.filtro) { S.filtro = d.filtro; render(); }
+    else if (d.ir) { S.pag = 'psi'; S.tab = d.ir; render(); }
+    else if (d.ftipo) { guardarCampos(); S.f.tipo = d.ftipo; render(); }
+    else if (d.flingua) { guardarCampos(); S.f.lingua = d.flingua; if (d.flingua !== 'pt') S.f.formando = false; render(); }
+    else if (d.fdia) { guardarCampos(); S.f.dia = +d.fdia; S.f.hora = ''; S.msg = ''; render(); }
+    else if (d.fhora) { guardarCampos(); S.f.hora = d.fhora; S.msg = ''; render(); }
+    else if (d.ver) verMarcacao(d.ver);
+    else if (d.cancelar) pedirCancelar(d.cancelar);
+    else if (d.confcancel) {
+      t.disabled = true;
+      fn('cancelar', { id: d.confcancel, iban: (document.getElementById('c-iban') || {}).value || '', motivo: (document.getElementById('c-motivo') || {}).value || '' }).then(function (j) {
+        if (!j.ok) { t.disabled = false; toast(j.erro || 'Não foi possível cancelar.', 'warn'); return; }
+        fecharModal(); S.devol = null;
+        toast('Cancelada' + (j.devolucao ? (j.balcao ? ' · devolver ao balcão' : ' · devolução por transferência pendente') : ' · sem devolução') + (j.google === false ? ' · retire o evento do Google à mão' : ''), j.google === false ? 'warn' : 'ok');
+        carregarAgenda(); fn('devolucoes').then(function (x) { S.devol = x.lista || []; render(); });
+      });
+    }
+    else if (d.mudar) {
+      var id = d.id, novo = d.mudar, motivo = '';
+      t.disabled = true;
+      fn('mudar', { id: id, estado: novo, motivo: motivo }).then(function (j) {
+        fecharModal();
+        if (!j.ok) { toast(j.erro || 'Não foi possível alterar.', 'warn'); return; }
+        toast(novo === 'pago' ? 'Alteração desfeita.' : 'Marcado como ' + novo + '.');
+        if (novo === 'realizado') { var mm = S.marc.find(function (x) { return x.id === id; }); if (mm) mm.estado = 'realizado'; abrirFicha(id); }
+        carregarAgenda();
+      });
+    }
+    else if (d.desbloq) { sb.from('psi_bloqueios').delete().eq('id', d.desbloq).then(function (r) { if (r.error) toast('Não foi possível retirar.', 'warn'); else { toast('Bloqueio retirado.'); carregarBloq(); carregarAgenda(); } }); }
+    else if (d.codf) { S.codFiltro = d.codf; render(); }
+    else if (d.entregar) entregarCodigo(d.entregar);
+    else if (d.confentregar) {
+      var nome = document.getElementById('e-nome').value.trim(); if (nome.length < 3) { toast('Escreva o nome do formando.', 'warn'); return; }
+      sb.from('codigos_formando').update({ nome: nome, turma: document.getElementById('e-turma').value.trim() || null, entregue_em: S.hoje }).eq('id', d.confentregar).then(function (r) { fecharModal(); if (r.error) toast('Não foi possível guardar.', 'warn'); else { toast('Código registado.'); carregarCods(); } });
+    }
+    else if (t.id === 'b-add') {
+      var bd = document.getElementById('b-data').value, bh = document.getElementById('b-hora').value, bm = document.getElementById('b-motivo').value.trim();
+      if (!bd) { toast('Escolha o dia.', 'warn'); return; }
+      sb.from('psi_bloqueios').insert({ data: bd, hora: bh || null, motivo: bm || null }).then(function (r) { if (r.error) toast('Não foi possível bloquear.', 'warn'); else { toast('Bloqueado.'); carregarBloq(); carregarAgenda(); } });
+    }
+    else if (t.id === 'enviar') {
+      guardarCampos();
+      var c = S.campos, nome2 = (c['f-nome'] || '').trim(), tel = (c['f-tel'] || '').replace(/\D/g, '').replace(/^351(?=9\d{8}$)/, '');
+      if (nome2.length < 3) { S.msg = 'Escreva o nome completo do cliente.'; render(); return; }
+      if (S.metodo === 'mbway' ? !/^9\d{8}$/.test(tel) : !/^\d{9}$/.test(tel)) { S.msg = S.metodo === 'mbway' ? 'O telemóvel tem de ter 9 dígitos e começar por 9.' : 'O telefone tem de ter 9 dígitos.'; render(); return; }
+      enviar({ metodo: S.metodo === 'mbway' ? '' : S.metodo, data: S.dias[S.f.dia].data, hora: S.f.hora, tipo: S.f.tipo, lingua: S.f.lingua, formando: S.f.formando, codigo: (c['f-codigo'] || '').trim(), nome: nome2, telemovel: tel, email: (c['f-email'] || '').trim(), nif: (c['f-nif'] || '').replace(/\D/g, '') });
+    }
+    else if (t.id === 'nova') { S.espera = null; render(); }
+    else if (t.id === 'reenviar') { var dd = S.espera.dados; S.espera = null; enviar(dd); }
+    else if (t.id === 'editar') { var de = S.espera.dados; S.campos = { 'f-nome': de.nome, 'f-tel': de.telemovel, 'f-email': de.email, 'f-nif': de.nif, 'f-codigo': de.codigo }; S.espera = null; S.f.hora = ''; render(); carregarAgenda(); }
+    else if (t.id === 'sair') sair();
+    else if (t.id === 'mudarpass') ecraLogin('nova');
+    else if (t.id === 'burger') document.getElementById('sb').classList.toggle('open');
+    else if (t.id === 'atualizar') { carregarAgenda(); toast('Atualizado.', 'info'); }
+  });
+  setInterval(function () { if (S.eu && S.pag !== 'psi' || (S.eu && S.tab === 'agenda')) carregarAgenda(); }, 60000);
+
+  sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') { tipoLink = 'recovery'; ecraLogin('nova'); } });
+  sb.auth.getSession().then(function (r) { entrar(r.data.session); });
+})();
+</script>
+</body>
+</html>

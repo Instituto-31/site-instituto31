@@ -398,7 +398,7 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
     ['Administrativo', [['faturacao', '◈', 'Faturação'], ['emails', '✉', 'Emails'], ['salas', '◫', 'Salas'], ['formadores', '◉', 'Formadores'], ['rh', '◈', 'RH']]],
     ['Sistema', [['config', '◎', 'Configurações']]]
   ];
-  var ATIVAS = { psi: 1, painel: 1, empresas: 1 };
+  var ATIVAS = { psi: 1, painel: 1, empresas: 1, bd: 1, preinsc: 1 };
   function render() {
     if (!S.eu) return;
     var ini = (S.eu.nome || '?').split(' ').map(function (x) { return x[0]; }).slice(0, 2).join('');
@@ -412,8 +412,8 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
       });
     });
     h += '</nav><div class="sb-user"><div class="sb-av">' + esc(ini) + '</div><div style="flex:1"><div class="sb-nm">' + esc(S.eu.nome) + '</div><div class="sb-rl">' + esc(S.eu.perfil === 'secretaria' ? 'Secretaria' : 'Administração') + '</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><button class="link" id="sair" style="color:rgba(255,255,255,.5)">Sair</button><button class="link" id="mudarpass" style="color:rgba(255,255,255,.35);font-size:10.5px">Palavra-passe</button></div></div></aside>';
-    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : 'Painel') + '</div></div><div class="content">';
-    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : pagPainel();
+    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : S.pag === 'bd' ? 'Pessoas' : S.pag === 'preinsc' ? 'Pré-inscrições' : 'Painel') + '</div></div><div class="content">';
+    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : S.pag === 'bd' ? pagPessoas() : S.pag === 'preinsc' ? pagPre() : pagPainel();
     h += '</div></div></div>';
     root.innerHTML = h;
   }
@@ -720,6 +720,91 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
     }).join('') + '</div>' + (V.length > 300 ? '<p class="muted" style="margin-top:8px">A mostrar 300 de ' + V.length + '.</p>' : '');
     return h;
   }
+
+  // ───────────── pessoas (base de dados)
+  function dt(x) { return x ? String(x).slice(0, 10).split('-').reverse().join('/') : '—'; }
+  function pagPessoas() {
+    var h = '<div class="ph"><div><h1>Base de <em>pessoas</em></h1><p>Procure qualquer cliente ou formando por nome, NIF, telemóvel ou email. Abra a ficha para ver o histórico e corrigir dados.</p></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px"><input id="pq" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px" placeholder="Nome, NIF, telemóvel ou email" value="' + esc(S.pq || '') + '"><button class="btn btn-gold btn-sm" data-pbusca="1">Procurar</button>' + (S.pq ? '<button class="btn btn-out btn-sm" data-plimpa="1">Limpar</button>' : '') + '</div></div>';
+    if (!S.pess) { carregarPessoas(); return h + '<p class="muted">A carregar…</p>'; }
+    if (!S.pess.length) return h + '<div class="card"><p class="muted">Nenhuma pessoa encontrada.</p></div>';
+    h += '<div class="card" style="padding:0">' + S.pess.map(function (p) {
+      return '<div class="slot" style="cursor:pointer" data-pabrir="' + p.id + '"><div class="slot-bar" style="background:var(--teal);align-self:stretch"></div><div class="slot-body"><div class="slot-title">' + esc(p.nome || '—') + '</div><div class="slot-sub">' + [p.nif ? 'NIF ' + p.nif : '', p.tel, p.email, p.loc, p.ultima_psi ? 'último psicotécnico ' + dt(p.ultima_psi) : ''].filter(Boolean).map(esc).join(' · ') + '</div></div><div class="slot-acts"><button class="btn btn-out btn-xs" data-pabrir="' + p.id + '">Abrir</button></div></div>';
+    }).join('') + '</div>' + (S.pess.length >= 60 ? '<p class="muted" style="margin-top:8px">A mostrar 60 resultados. Afine a pesquisa para encontrar outras pessoas.</p>' : '');
+    return h;
+  }
+  function carregarPessoas() {
+    var q = (S.pq || '').trim().replace(/[%_,()]/g, ''), b = sb.from('pessoas_resumo').select('id,nome,nif,tel,email,loc,ultima_psi').limit(60);
+    if (!q) b = b.order('updated_at', { ascending: false });
+    else if (/@/.test(q)) b = b.ilike('email', '%' + q + '%');
+    else if (/^[\d\s+]{6,}$/.test(q)) { var n = q.replace(/\D/g, '').replace(/^351/, ''); b = b.or('nif.eq.' + n + ',tel.ilike.%' + n + '%'); }
+    else b = b.ilike('nome', '%' + q + '%').order('nome');
+    b.then(function (r) { S.pess = r.data || []; if (r.error) toast('Erro na pesquisa: ' + r.error.message, 'warn'); render(); });
+  }
+  function abrirPessoa(id) {
+    modal('<div class="md-hd"><div><h2>Ficha</h2></div><button class="md-x" data-fechar>✕</button></div><div class="md-body"><p class="muted">A carregar…</p></div>');
+    var q = function (t, sel, ord) { return sb.from(t).select(sel).eq('pessoa_id', id).order(ord, { ascending: false }).limit(50).then(function (r) { return Array.isArray(r.data) ? r.data : []; }); };
+    Promise.all([
+      sb.from('pessoas').select('*').eq('id', id).single().then(function (r) { return r.data; }),
+      q('consultas_psi', 'id,data,tipo,resultado,cats_g1,cats_g2', 'data'),
+      q('marcacoes_psi', 'id,data,hora,estado,valor,tipo', 'data'),
+      q('certificados', 'id,tipo,curso,concluido_em,valido_ate,aproximado', 'concluido_em'),
+      q('inscricoes', 'id,estado,valor_pago,created_at,turmas(nome,curso,ini)', 'created_at'),
+      q('faturas', 'id,num,descricao,total,estado,data_emissao,pdf_url', 'created_at'),
+      q('emails_log', 'id,tipo,assunto,estado,created_at', 'created_at')
+    ]).then(function (v) {
+      if (!v[0]) { toast('Pessoa não encontrada.', 'warn'); fecharModal(); return; }
+      S.pf = { P: v[0], cons: v[1], marc: v[2], certs: v[3], insc: v[4], fat: v[5], mails: v[6] };
+      desenharPessoa();
+    }).catch(function (e) { console.error(e); toast('Não foi possível abrir a ficha.', 'warn'); });
+  }
+  function desenharPessoa() {
+    var f = S.pf, P = f.P, tel = String(P.tel || '').replace(/\D/g, '').replace(/^351/, '');
+    var h = '<div class="md-hd"><div><h2>' + esc(P.nome || 'Ficha') + '</h2><p class="muted" style="margin:2px 0 0">' + [P.nif ? 'NIF ' + P.nif : '', P.tel, P.email].filter(Boolean).map(esc).join(' · ') + '</p></div><button class="md-x" data-fechar>✕</button></div><div class="md-body">';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + (tel ? '<a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a><a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="https://wa.me/351' + tel + '">WhatsApp</a>' : '') + (P.email ? '<a class="btn btn-out btn-xs" href="mailto:' + esc(P.email) + '">Email</a>' : '') + '</div>';
+    var sec = function (t, L, fn) { return '<h3 style="margin:18px 0 6px;font-size:14px">' + t + ' <span class="muted" style="font-weight:400">(' + L.length + ')</span></h3>' + (L.length ? '<div style="font-size:13.5px">' + L.map(function (x) { return '<div style="padding:5px 0;border-bottom:1px solid var(--border)">' + fn(x) + '</div>'; }).join('') + '</div>' : '<p class="muted" style="margin:0">Nada registado.</p>'); };
+    h += sec('Psicotécnicos', f.cons, function (c) { return '<b>' + dt(c.data) + '</b> · ' + (c.tipo === 'obtencao' ? 'Obtenção' : 'Renovação') + ' · ' + (c.resultado === 'inapto' ? 'Inapto' : 'Apto') + [c.cats_g1, c.cats_g2].filter(Boolean).map(function (x) { return ' · ' + esc(x); }).join('') + ' <button class="btn btn-out btn-xs" data-cabrir="' + c.id + '">Abrir consulta</button>'; });
+    var futuras = f.marc.filter(function (m) { return m.data >= S.hoje; });
+    if (futuras.length) h += sec('Marcações futuras', futuras, function (m) { return '<b>' + dt(m.data) + '</b> às ' + hhmm(m.hora) + ' · ' + esc(m.estado) + ' · ' + Number(m.valor) + ' €'; });
+    h += sec('Certificados de formação', f.certs, function (c) { return '<b>' + esc(CERT_NOME[c.tipo] || c.tipo) + '</b> · ' + esc(c.curso || '') + ' · concluído ' + (c.aproximado ? '(aprox.) ' : '') + dt(c.concluido_em) + ' · válido até ' + dt(c.valido_ate); });
+    h += sec('Inscrições em cursos', f.insc, function (i) { var t = i.turmas || {}; return '<b>' + esc(t.curso || t.nome || 'Curso') + '</b>' + (t.ini ? ' · início ' + dt(t.ini) : '') + ' · ' + esc(i.estado || '—') + (i.valor_pago ? ' · pago ' + Number(i.valor_pago) + ' €' : ''); });
+    h += sec('Faturas', f.fat, function (x) { return '<b>' + esc(x.num || 'rascunho') + '</b> · ' + dt(x.data_emissao) + ' · ' + esc(x.descricao || '') + ' · ' + (x.total != null ? Number(x.total).toFixed(2) + ' €' : '') + ' · ' + esc(x.estado || '') + (x.pdf_url ? ' <a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="' + esc(x.pdf_url) + '">PDF</a>' : ''); });
+    h += sec('Emails enviados', f.mails.slice(0, 15), function (m) { return dt(m.created_at) + ' · ' + esc(m.assunto || m.tipo) + (m.estado && m.estado !== 'enviado' ? ' · <span style="color:var(--rose)">' + esc(m.estado) + '</span>' : ''); });
+    h += '<h3 style="margin:20px 0 8px;font-size:14px">Dados</h3><div class="fgrid">' + CP_P.map(function (c) { return campo('pp-', c, P); }).join('') + '<div class="fg" style="grid-column:1/-1"><label>Notas internas</label><textarea id="pp-obs" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px;font:inherit">' + esc(P.obs || '') + '</textarea></div></div>';
+    h += '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-gold btn-sm" data-pguardar="1">Guardar alterações</button></div></div>';
+    modal(h);
+  }
+  function guardarPessoa(btn) {
+    var f = S.pf; if (!f) return; var d = {};
+    CP_P.forEach(function (c) { var e = document.getElementById('pp-' + c[0]); if (e) d[c[0]] = e.value.trim() || null; });
+    var o = document.getElementById('pp-obs'); if (o) d.obs = o.value.trim() || null;
+    if (!d.nome || d.nome.length < 3) { toast('Falta o nome.', 'warn'); return; }
+    if (btn) btn.disabled = true;
+    sb.from('pessoas').update(d).eq('id', f.P.id).select('*').single().then(function (r) {
+      if (btn) btn.disabled = false;
+      if (r.error) { toast('Não foi possível guardar: ' + r.error.message, 'warn'); return; }
+      f.P = r.data; toast('Ficha guardada.'); S.pess = null; desenharPessoa();
+    });
+  }
+
+  // ───────────── pré-inscrições do site
+  var PI_EST = { novo: 'Novo', contactado: 'Contactado', inscrito: 'Inscrito', desistiu: 'Desistiu' };
+  var PI_TIPO = { pre_inscricao: 'Pré-inscrição', aviso_abertura: 'Avisar abertura', contacto: 'Contacto', empresa: 'Empresa' };
+  function pagPre() {
+    var h = '<div class="ph"><div><h1>Pré-inscrições e <em>pedidos</em></h1><p>Tudo o que chega pelos formulários do site. Ligue, mude o estado e não deixe ninguém sem resposta.</p></div></div>';
+    if (!S.pre) { sb.from('pedidos_site').select('*').order('created_at', { ascending: false }).limit(400).then(function (r) { S.pre = r.data || []; render(); }); return h + '<p class="muted">A carregar…</p>'; }
+    var L = S.pre, f = S.preF || 'novo';
+    var n = function (k) { return L.filter(function (x) { return (x.estado || 'novo') === k; }).length; };
+    h += '<div class="seg" style="margin-bottom:12px">' + [['novo', 'Por tratar (' + n('novo') + ')'], ['contactado', 'Contactados (' + n('contactado') + ')'], ['inscrito', 'Inscritos (' + n('inscrito') + ')'], ['desistiu', 'Desistiram (' + n('desistiu') + ')'], ['todos', 'Todos (' + L.length + ')']].map(function (o) { return '<button data-pref="' + o[0] + '" class="' + (f === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    var V = L.filter(function (x) { return f === 'todos' || (x.estado || 'novo') === f; });
+    if (!V.length) return h + '<div class="card"><p class="muted">' + (L.length ? 'Nada neste separador.' : 'Ainda não chegou nenhum pedido pelo site. Quando alguém preencher uma pré-inscrição, aparece aqui e recebe também um email no geral@.') + '</p></div>';
+    h += '<div class="card" style="padding:0">' + V.map(function (x) {
+      var tel = String(x.telemovel || '').replace(/\D/g, '').replace(/^351/, ''), dd = x.dados || {};
+      var extra = Object.keys(dd).filter(function (k) { return dd[k] != null && dd[k] !== ''; }).map(function (k) { return k.replace(/_/g, ' ') + ': ' + (typeof dd[k] === 'object' ? JSON.stringify(dd[k]) : dd[k]); }).join(' · ');
+      return '<div class="slot"><div class="slot-bar" style="background:' + ((x.estado || 'novo') === 'novo' ? 'var(--gold)' : x.estado === 'inscrito' ? 'var(--sage)' : 'var(--border)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:12px">' + dt(x.created_at) + '</div></div><div class="slot-body"><div class="slot-title">' + esc(x.nome || '—') + ' <span class="chip">' + esc(PI_TIPO[x.tipo] || x.tipo) + '</span>' + (x.curso ? ' <span class="chip">' + esc(x.curso) + '</span>' : '') + '</div><div class="slot-sub">' + [x.telemovel, x.email, x.turma ? 'turma ' + x.turma : '', extra].filter(Boolean).map(esc).join(' · ') + '</div></div><div class="slot-acts">' + (/^[29]\d{8}$/.test(tel) ? '<a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a> <a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="https://wa.me/351' + tel + '">WhatsApp</a> ' : '') + '<select data-piest="' + x.id + '" style="font-size:12px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg)">' + Object.keys(PI_EST).map(function (k) { return '<option value="' + k + '"' + ((x.estado || 'novo') === k ? ' selected' : '') + '>' + PI_EST[k] + '</option>'; }).join('') + '</select></div></div>';
+    }).join('') + '</div>';
+    return h;
+  }
   function tabConsultas() {
     var h = '<div class="ph"><div><h1>Consultas <em>realizadas</em></h1><p>Todas as consultas registadas, de qualquer data. Abra uma para emitir de novo o relatório, o certificado ou a 2.ª via.</p></div><div class="ph-acts"><button class="btn btn-gold btn-sm" data-cantiga="1">+ Consulta antiga</button></div></div>';
     h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px"><input id="cq" class="fg" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px" placeholder="Procurar por nome ou NIF" value="' + esc(S.cq || '') + '"><button class="btn btn-out btn-sm" data-cbusca="1">Procurar</button>' + (S.cq ? '<button class="btn btn-out btn-sm" data-climpa="1">Limpar</button>' : '') + '</div></div>';
@@ -912,9 +997,10 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
   }
   setInterval(function () { var c = document.getElementById('contador'); if (c && S.espera) { var r = Math.max(0, Math.round((S.espera.fim - Date.now()) / 1000)); c.textContent = Math.floor(r / 60) + ':' + ('0' + r % 60).slice(-2); } }, 1000);
 
-  root.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.empest) { var es = e.target.dataset.empest, v = e.target.value; sb.from('empresas').update({ estado: v, opt_out: v === 'sair' }).eq('id', es).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { var x = S.emp.find(function (y) { return y.id === es; }); if (x) { x.estado = v; x.opt_out = v === 'sair'; } toast('Guardado.'); render(); } }); return; } if (e.target.id === 'f-formando') { guardarCampos(); S.f.formando = e.target.checked; render(); } });
+  root.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.piest) { var pi = e.target.dataset.piest, pv = e.target.value; sb.from('pedidos_site').update({ estado: pv }).eq('id', pi).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { var x = S.pre.find(function (y) { return y.id === pi; }); if (x) x.estado = pv; toast('Guardado.'); render(); } }); return; } if (e.target.dataset && e.target.dataset.empest) { var es = e.target.dataset.empest, v = e.target.value; sb.from('empresas').update({ estado: v, opt_out: v === 'sair' }).eq('id', es).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { var x = S.emp.find(function (y) { return y.id === es; }); if (x) { x.estado = v; x.opt_out = v === 'sair'; } toast('Guardado.'); render(); } }); return; } if (e.target.id === 'f-formando') { guardarCampos(); S.f.formando = e.target.checked; render(); } });
+  root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pq') { S.pq = e.target.value; S.pess = null; render(); } });
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-empf],[data-empaprtodas],[data-empapr],[data-tok],[data-rtipo],[data-rturma],[data-tbusca],[data-tpoe],[data-ttira],[data-tguardar],[data-fcert],[data-rjan],[data-rcont],[data-cantiga],[data-cbusca],[data-climpa],[data-cabrir],[data-ficha],[data-fguardar],[data-fdoc],[data-fbusca],[data-fescolhe],[data-fnova],[data-comprov],[data-metodo],[data-remarcar],[data-rdia],[data-rhora],[data-confremarcar],[data-devfeita],[data-hor],[data-ferdel],#h-add,#fer-add,[data-pag],[data-tab],[data-filtro],[data-ir],[data-ftipo],[data-flingua],[data-fdia],[data-fhora],[data-mudar],[data-cancelar],[data-confcancel],[data-ver],[data-desbloq],[data-codf],[data-entregar],[data-confentregar],#enviar,#nova,#reenviar,#editar,#sair,#mudarpass,#burger,#atualizar,#b-add');
+    var t = e.target.closest('[data-pbusca],[data-plimpa],[data-pabrir],[data-pguardar],[data-pref],[data-empf],[data-empaprtodas],[data-empapr],[data-tok],[data-rtipo],[data-rturma],[data-tbusca],[data-tpoe],[data-ttira],[data-tguardar],[data-fcert],[data-rjan],[data-rcont],[data-cantiga],[data-cbusca],[data-climpa],[data-cabrir],[data-ficha],[data-fguardar],[data-fdoc],[data-fbusca],[data-fescolhe],[data-fnova],[data-comprov],[data-metodo],[data-remarcar],[data-rdia],[data-rhora],[data-confremarcar],[data-devfeita],[data-hor],[data-ferdel],#h-add,#fer-add,[data-pag],[data-tab],[data-filtro],[data-ir],[data-ftipo],[data-flingua],[data-fdia],[data-fhora],[data-mudar],[data-cancelar],[data-confcancel],[data-ver],[data-desbloq],[data-codf],[data-entregar],[data-confentregar],#enviar,#nova,#reenviar,#editar,#sair,#mudarpass,#burger,#atualizar,#b-add');
     if (!t) return;
     var d = t.dataset;
     if (d.rjan) { S.renovJanela = +d.rjan; S.renov = null; render(); return; }
@@ -923,6 +1009,11 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
     if (d.tbusca) { lerTurma(); var tq = (S.turma.q || '').trim(); if (tq.length < 3) { toast('Escreva pelo menos 3 letras.', 'warn'); return; } var tqq = sb.from('pessoas').select('id,nome,nif').limit(10); (/^\d{6,}$/.test(tq) ? tqq.eq('nif', tq) : tqq.ilike('nome', '%' + tq.replace(/[%_]/g, '') + '%')).then(function (r) { S.turma.busca = r.data || []; desenharTurma(); }); return; }
     if (d.tpoe) { lerTurma(); var tp = (S.turma.busca || []).find(function (p) { return p.id === d.tpoe; }); if (tp) { S.turma.pessoas.push(tp); S.turma.q = ''; S.turma.busca = null; } desenharTurma(); return; }
     if (d.ttira) { e.preventDefault(); lerTurma(); S.turma.pessoas = S.turma.pessoas.filter(function (p) { return p.id !== d.ttira; }); desenharTurma(); return; }
+    if (d.pbusca) { var pqe = document.getElementById('pq'); S.pq = pqe ? pqe.value : ''; S.pess = null; render(); return; }
+    if (d.plimpa) { S.pq = ''; S.pess = null; render(); return; }
+    if (d.pabrir) { abrirPessoa(d.pabrir); return; }
+    if (d.pguardar) { guardarPessoa(t); return; }
+    if (d.pref) { S.preF = d.pref; render(); return; }
     if (d.empf) { S.empF = d.empf; render(); return; }
     if (d.empapr) { var ea = S.emp.find(function (x) { return x.id === d.empapr; }); if (ea) { ea.aprovado = t.checked; sb.from('empresas').update({ aprovado: t.checked }).eq('id', ea.id).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); render(); }); } return; }
     if (d.empaprtodas) { var ids = S.emp.filter(function (x) { return !x.aprovado && x.estado === 'por_enviar' && !x.opt_out && /@/.test(x.email || ''); }).map(function (x) { return x.id; }); if (!confirmarAprov(ids.length)) return; t.disabled = true; sb.from('empresas').update({ aprovado: true }).in('id', ids).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else toast(ids.length + ' aprovadas. Saem até 40 por dia útil.'); S.emp = null; render(); }); return; }
