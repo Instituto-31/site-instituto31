@@ -64,6 +64,7 @@
   var tipoLink = (location.hash.match(/type=([a-z_]+)/) || [])[1] || '';
   var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
   var root = document.getElementById('root');
+  window.G = { sb: sb, FN: FN, get S() { return S; }, render: function () { render(); }, modal: function (h) { modal(h); }, fecharModal: function () { fecharModal(); }, toast: function (a, b) { toast(a, b); }, esc: esc, jszip: function () { return jszip(); }, abrirPessoa: function (id) { abrirPessoa(id); } };
 
   var DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], MS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   var DL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -175,7 +176,7 @@
     ['Administrativo', [['faturacao', '◈', 'Faturação'], ['emails', '✉', 'Emails'], ['salas', '◫', 'Salas'], ['formadores', '◉', 'Formadores'], ['rh', '◈', 'RH']]],
     ['Sistema', [['config', '◎', 'Configurações']]]
   ];
-  var ATIVAS = { psi: 1, painel: 1, empresas: 1, bd: 1, preinsc: 1 };
+  var ATIVAS = { psi: 1, painel: 1, empresas: 1, bd: 1, preinsc: 1, turmas: 1, dossier: 1, formadores: 1 };
   function render() {
     if (!S.eu) return;
     var ini = (S.eu.nome || '?').split(' ').map(function (x) { return x[0]; }).slice(0, 2).join('');
@@ -189,8 +190,8 @@
       });
     });
     h += '</nav><div class="sb-user"><div class="sb-av">' + esc(ini) + '</div><div style="flex:1"><div class="sb-nm">' + esc(S.eu.nome) + '</div><div class="sb-rl">' + esc(S.eu.perfil === 'secretaria' ? 'Secretaria' : 'Administração') + '</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><button class="link" id="sair" style="color:rgba(255,255,255,.5)">Sair</button><button class="link" id="mudarpass" style="color:rgba(255,255,255,.35);font-size:10.5px">Palavra-passe</button></div></div></aside>';
-    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : S.pag === 'bd' ? 'Pessoas' : S.pag === 'preinsc' ? 'Pré-inscrições' : 'Painel') + '</div></div><div class="content">';
-    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : S.pag === 'bd' ? pagPessoas() : S.pag === 'preinsc' ? pagPre() : pagPainel();
+    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : S.pag === 'bd' ? 'Pessoas' : S.pag === 'preinsc' ? 'Pré-inscrições' : S.pag === 'turmas' ? 'Turmas & Cursos' : S.pag === 'dossier' ? 'Dossier DGERT' : S.pag === 'formadores' ? 'Formadores' : 'Painel') + '</div></div><div class="content">';
+    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : S.pag === 'bd' ? pagPessoas() : S.pag === 'preinsc' ? pagPre() : S.pag === 'turmas' ? Formacao.pag() : S.pag === 'dossier' ? Formacao.pagDossier() : S.pag === 'formadores' ? Formacao.pagFormadores() : pagPainel();
     h += '</div></div></div>';
     root.innerHTML = h;
   }
@@ -882,5 +883,6 @@
   sb.auth.getSession().then(function (r) { entrar(r.data.session); });
 })();
 </script>
+<script src="formacao.js?v=20261129"></script>
 </body>
 </html>

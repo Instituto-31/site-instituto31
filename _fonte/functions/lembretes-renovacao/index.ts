@@ -1,5 +1,5 @@
 // Avisos automáticos de renovação (corre todos os dias pelo pg_cron).
-// Carta de condução (Grupo 1 / Grupo 2) e certificados de formação (5 anos).
+// Carta de condução (Grupo 1 / Grupo 2), psicotécnico (5 anos) e certificados de formação (5 anos).
 // Envia aos 120, 60 e 15 dias antes; cada aviso só sai uma vez (tabela lembretes_enviados).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 // Chave de serviço: a nova (sb_secret) e, enquanto existir, a antiga como reserva.
@@ -61,6 +61,14 @@ function email(it: Item, dias: number) {
     cart = cartao(`Carta de condução · Grupo ${g}`, grande, falta);
     como = ["<b>Marque o psicotécnico online</b>, se a sua renovação o exigir. Escolhe o dia e a hora e paga por MB WAY.", "<b>Venha ao Instituto 31</b>, em Guimarães. A avaliação demora cerca de 50 minutos.", "<b>Leve o relatório</b>, entregue na hora, para tratar da renovação da carta."];
     acao = botao(SITE + "Psicotecnicos.html?tipo=renovacao", "Marcar psicotécnico");
+  } else if (it.tipo === "psi") {
+    selo = "Aviso de renovação";
+    titulo = "Passaram quase 5 anos desde o seu psicotécnico";
+    assunto = `${primeiro}, está na altura de pensar na renovação do psicotécnico`;
+    intro = `Olá ${primeiro}, fez a avaliação psicológica no Instituto 31 há quase 5 anos. Se a sua carta ou o seu certificado precisam dela para renovar, convém tratar com tempo.`;
+    cart = cartao("Avaliação psicológica · 5 anos", grande, "Data aproximada, contada desde a última avaliação");
+    como = ["<b>Confirme a data de validade</b> da sua carta de condução.", "<b>Marque o psicotécnico online</b>: escolhe o dia e a hora e paga por MB WAY.", "<b>Venha ao Instituto 31</b>, em Guimarães. O relatório é entregue na hora."];
+    acao = botao(SITE + "Psicotecnicos.html?tipo=renovacao", "Marcar psicotécnico");
   } else {
     const c = CERT[it.tipo];
     selo = "Formação contínua";
@@ -97,6 +105,15 @@ Deno.serve(async (req) => {
     for (const [t, v] of [["carta_g1", p.carta_vg1], ["carta_g2", p.carta_vg2]] as const) {
       if (v && v >= hoje && v <= ate) itens.push({ pessoa_id: p.id, nome: p.nome, email: p.email, token: p.token_saida, tipo: t, validade: v, aproximado: false, curso: "" });
     }
+  }
+  // psicotécnico: 5 anos depois do último (só para quem não tem já aviso da carta)
+  const comCarta = new Set(itens.map((i) => i.pessoa_id));
+  const { data: pp } = await sb.from("pessoas").select("id,nome,email,token_saida,data_ultima_psi,opt_out")
+    .not("email", "is", null).gte("data_ultima_psi", somaDias(hoje, -1826)).lte("data_ultima_psi", somaDias(ate, -1826)).limit(2000);
+  for (const p of pp ?? []) {
+    if (p.opt_out || !/@/.test(p.email ?? "") || comCarta.has(p.id)) continue;
+    const [y, m, d] = String(p.data_ultima_psi).split("-");
+    itens.push({ pessoa_id: p.id, nome: p.nome, email: p.email, token: p.token_saida, tipo: "psi", validade: `${Number(y) + 5}-${m}-${m === "02" && d === "29" ? "28" : d}`, aproximado: true, curso: "" });
   }
   // certificados
   const { data: cs } = await sb.from("certificados").select("pessoa_id,tipo,curso,valido_ate,aproximado,pessoas(nome,email,token_saida,opt_out)")
