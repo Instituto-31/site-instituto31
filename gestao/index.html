@@ -1100,7 +1100,7 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
     else if (t.id === 'burger') document.getElementById('sb').classList.toggle('open');
     else if (t.id === 'atualizar') { carregarAgenda(); toast('Atualizado.', 'info'); }
   });
-  setInterval(function () { if (S.eu && S.pag !== 'psi' || (S.eu && S.tab === 'agenda')) carregarAgenda(); }, 60000);
+  setInterval(function () { if (S.eu && (S.pag === 'painel' || (S.pag === 'psi' && S.tab === 'agenda'))) carregarAgenda(); }, 60000);
 
   sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') { tipoLink = 'recovery'; ecraLogin('nova'); } });
   sb.auth.getSession().then(function (r) { entrar(r.data.session); });
