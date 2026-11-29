@@ -430,7 +430,7 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
     h += '<div class="stat sage"><div class="stat-v">' + livresHoje + '</div><div class="stat-l">Vagas livres hoje</div></div>';
     h += '<div class="stat rose"><div class="stat-v">' + S.marc.filter(function (m) { return m.estado === 'pendente'; }).length + '</div><div class="stat-l">À espera de pagamento</div></div></div>';
     h += '<div class="card"><div class="card-hd">Hoje</div>' + (hoje.length ? hoje.map(slot).join('') : '<p class="muted">Sem psicotécnicos marcados para hoje.</p>') + '</div>';
-    h += '<div class="alert at" style="margin-top:16px">As restantes secções (pessoas, turmas, faturação…) estão a ser ligadas aos dados reais e aparecem aqui nas próximas fases.</div>';
+    h += '<div class="alert at" style="margin-top:16px">As restantes secções (turmas, faturação…) estão a ser ligadas aos dados reais e aparecem aqui nas próximas fases.</div>';
     return h;
   }
 
