@@ -15,3 +15,4 @@ f=open('/home/claude/site/gestao/formacao.js').read().replace('/*CURSOS*/',open(
 open('/home/claude/site/gestao/dist/formacao.js','w').write(f)
 os.makedirs('/home/claude/site/gestao/dist/py',exist_ok=True)
 for x in [y for y in os.listdir('/home/claude/site/gestao/py') if not y.startswith('__') and y!='gerar_docs_dossier.py']: shutil.copy('/home/claude/site/gestao/py/'+x,'/home/claude/site/gestao/dist/py/'+x)
+shutil.copy('/home/claude/site/gestao/ocr.js','/home/claude/site/gestao/dist/ocr.js')

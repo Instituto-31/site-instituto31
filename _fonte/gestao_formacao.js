@@ -176,7 +176,7 @@
     mods.forEach(function (m) { m.f && form.indexOf(m.f) < 0 && form.push(m.f); });
     var tot = 0; mods.forEach(function (m) { (ss[m.cod] || []).forEach(function (s) { tot += +s.h || 0; }); });
     var h = '<div class="alert at"><div><b>' + esc(NOME_CURSO[k]) + ' · ' + cfg.total + ' h</b> · ' + esc(cfg.regra) + '</div></div>';
-    h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="fg"><label>Preencher automaticamente a partir de</label><input id="kc-ini" type="date" value="' + esc(t.ini || '') + '"></div><div class="fg"><label>Horário</label>' + sel('kc-hor', Object.keys(HORARIOS), t.horario || 'Pós-Laboral') + '</div><div class="fg"><label>Dias</label>' + sel('kc-dias', [['12345', 'Segunda a sexta'], ['1234', 'Segunda a quinta'], ['135', 'Seg., qua. e sex.'], ['24', 'Ter. e qui.'], ['6', 'Sábados']], t.horario === 'Sábados' ? '6' : '12345') + '</div><button class="btn btn-gold btn-sm" data-kcauto="1">Gerar sessões</button><button class="btn btn-out btn-sm" data-kcxls="1">Descarregar Excel</button></div><p class="muted" style="margin:8px 0 0">Gera as sessões módulo a módulo, saltando fins de semana e feriados, com o formador habitual de cada módulo. Depois ajuste à mão o que for preciso. Substitui as sessões que já existem.</p></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end"><div class="fg"><label>Preencher automaticamente a partir de</label><input id="kc-ini" type="date" value="' + esc(t.ini || '') + '"></div><div class="fg"><label>Horário</label>' + sel('kc-hor', Object.keys(HORARIOS), t.horario || 'Pós-Laboral') + '</div><div class="fg"><label>Dias</label>' + sel('kc-dias', [['12345', 'Segunda a sexta'], ['1234', 'Segunda a quinta'], ['135', 'Seg., qua. e sex.'], ['24', 'Ter. e qui.'], ['6', 'Sábados']], t.horario === 'Sábados' ? '6' : '12345') + '</div><button class="btn btn-gold btn-sm" data-kcauto="1">Gerar sessões</button><button class="btn btn-out btn-sm" data-kcxls="1">Descarregar Excel</button><button class="btn btn-out btn-sm" data-kcgcal="1">Pôr na agenda Google</button></div><p class="muted" style="margin:8px 0 0">Gera as sessões módulo a módulo, saltando fins de semana e feriados, com o formador habitual de cada módulo. Depois ajuste à mão o que for preciso. Substitui as sessões que já existem.</p></div>';
     h += '<p style="margin:0 0 10px"><b>' + tot + ' h</b> marcadas de ' + cfg.total + ' h' + (tot >= cfg.total ? ' <span class="chip cg">completo</span>' : ' <span class="chip co">faltam ' + (cfg.total - tot) + ' h</span>') + '</p>';
     h += mods.map(function (m) {
       var L = ss[m.cod] || [], hu = L.reduce(function (a, s) { return a + (+s.h || 0); }, 0), need = m.h || 0;
@@ -231,6 +231,15 @@
     (F.form || []).forEach(function (f) { nif[f.nome] = f.nif || ''; });
     return { curso: t.nome, label: cfg.label, coord: t.coord || '', acao: t.acao || '', n_form: (F.insc || []).filter(ativo).length, total_h: cfg.total, regra: cfg.regra, h_conducao: cfg.hConducao || 14,
       modulos: mods.map(function (m) { return { cod: m.cod, nome: m.n, h_sinc: m.h, h_assinc: m.hA || 0, sessoes: (t.sessoes[m.cod] || []).map(function (s) { return { data: s.data || '', das: s.das || '', ate: s.ate || '', formador: s.formador || '', nif: nif[s.formador] || '', modal: s.modal || 'Presencial', h: +s.h || 0 }; }), formadores: (m.formadores || []).map(function (f) { return { nome: f.nome, nif: nif[f.nome] || '', carta: '' }; }) }; }), conducao: [] };
+  }
+
+  function paraAgenda(btn) {
+    btn.disabled = true; var txt = btn.textContent; btn.textContent = 'A enviar…';
+    clearTimeout(tGuardar);
+    sb.from('turmas').update({ sessoes: F.t.sessoes }).eq('id', F.t.id).then(function () { return sb.auth.getSession(); })
+      .then(function (r) { return fetch(G.FN + '/turma-agenda', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + r.data.session.access_token }, body: JSON.stringify({ turma_id: F.t.id }) }); })
+      .then(function (x) { return x.json(); }).then(function (j) { btn.disabled = false; btn.textContent = txt; if (!j.ok) { toast(j.erro || 'Não foi possível.', 'warn'); return; } toast(j.criados + ' sessões na agenda Google «Formação»' + (j.apagados ? ' (substituídas ' + j.apagados + ' antigas)' : '') + '.'); })
+      .catch(function () { btn.disabled = false; btn.textContent = txt; toast('Sem ligação.', 'warn'); });
   }
 
   // ───────── dossier (Pyodide + gerador da app de abril)
@@ -432,7 +441,7 @@
   // ───────── eventos
   document.addEventListener('click', function (e) {
     var np = e.target.closest('[data-pag]'); if (np && (np.dataset.pag === 'turmas' || np.dataset.pag === 'dossier')) { F.t = null; F.turmas = null; }
-    var t = e.target.closest('[data-knova],[data-kcriar],[data-kabrir],[data-kvoltar],[data-ktab],[data-kguardar],[data-kapagar],[data-kfbusca],[data-kfpre],[data-kfadd],[data-kitira],[data-kficha],[data-kcauto],[data-kcxls],[data-kcadd],[data-kcdel],[data-kdoc],[data-kdossier],[data-kmodup],[data-kconcluir],[data-kccok],[data-kemail],[data-keok],[data-kfnovo],[data-kfabrir],[data-kfguardar]');
+    var t = e.target.closest('[data-knova],[data-kcriar],[data-kabrir],[data-kvoltar],[data-ktab],[data-kguardar],[data-kapagar],[data-kfbusca],[data-kfpre],[data-kfadd],[data-kitira],[data-kficha],[data-kcauto],[data-kcxls],[data-kcgcal],[data-kcadd],[data-kcdel],[data-kdoc],[data-kdossier],[data-kmodup],[data-kconcluir],[data-kccok],[data-kemail],[data-keok],[data-kfnovo],[data-kfabrir],[data-kfguardar]');
     if (!t) return; var d = t.dataset;
     if (d.knova) return novaTurma();
     if (d.kcriar) return criarTurma(t);
@@ -449,6 +458,7 @@
     if (d.kficha) { if (G.abrirPessoa) G.abrirPessoa(d.kficha); return; }
     if (d.kcauto) return autoCrono();
     if (d.kcxls) return gerarCrono(t);
+    if (d.kcgcal) return paraAgenda(t);
     if (d.kcadd) { var L = F.t.sessoes[d.kcadd] = F.t.sessoes[d.kcadd] || [], ul = L[L.length - 1] || {}, m = (MODULOS_CURSO[ck(F.t)] || []).find(function (x) { return x.cod === d.kcadd; }) || {}; L.push({ data: ul.data || F.t.ini || '', das: ul.ate || '19:00', ate: '', h: 0, formador: ul.formador || m.f || '', modal: ul.modal || 'Presencial' }); guardarSessoes(); return G.render(); }
     if (d.kcdel) { var p = d.kcdel.split('|'); F.t.sessoes[p[0]].splice(+p[1], 1); guardarSessoes(); return G.render(); }
     if (d.kdoc) return gerarDoc(d.kdoc, t);

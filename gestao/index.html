@@ -771,7 +771,7 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
     h += sec('Inscrições em cursos', f.insc, function (i) { var t = i.turmas || {}; return '<b>' + esc(t.curso || t.nome || 'Curso') + '</b>' + (t.ini ? ' · início ' + dt(t.ini) : '') + ' · ' + esc(i.estado || '—') + (i.valor_pago ? ' · pago ' + Number(i.valor_pago) + ' €' : ''); });
     h += sec('Faturas', f.fat, function (x) { return '<b>' + esc(x.num || 'rascunho') + '</b> · ' + dt(x.data_emissao) + ' · ' + esc(x.descricao || '') + ' · ' + (x.total != null ? Number(x.total).toFixed(2) + ' €' : '') + ' · ' + esc(x.estado || '') + (x.pdf_url ? ' <a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="' + esc(x.pdf_url) + '">PDF</a>' : ''); });
     h += sec('Emails enviados', f.mails.slice(0, 15), function (m) { return dt(m.created_at) + ' · ' + esc(m.assunto || m.tipo) + (m.estado && m.estado !== 'enviado' ? ' · <span style="color:var(--rose)">' + esc(m.estado) + '</span>' : ''); });
-    h += '<h3 style="margin:20px 0 8px;font-size:14px">Dados</h3><div class="fgrid">' + CP_P.map(function (c) { return campo('pp-', c, P); }).join('') + '<div class="fg" style="grid-column:1/-1"><label>Notas internas</label><textarea id="pp-obs" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px;font:inherit">' + esc(P.obs || '') + '</textarea></div></div>';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px"><h3 style="margin:0;font-size:14px">Dados</h3><button class="btn btn-out btn-xs" data-ocrcc="1" title="Foto do verso do Cartão de Cidadão: preenche nome, nascimento, nacionalidade, n.º e validade">📷 Ler Cartão de Cidadão</button><input type="file" id="ocr-f" accept="image/*" capture="environment" hidden></div><div class="fgrid">' + CP_P.map(function (c) { return campo('pp-', c, P); }).join('') + '<div class="fg" style="grid-column:1/-1"><label>Notas internas</label><textarea id="pp-obs" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px;font:inherit">' + esc(P.obs || '') + '</textarea></div></div>';
     h += '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-gold btn-sm" data-pguardar="1">Guardar alterações</button></div></div>';
     modal(h);
   }
@@ -1106,6 +1106,7 @@ tbody td{padding:10px 14px;color:var(--ink2);vertical-align:middle;}
   sb.auth.getSession().then(function (r) { entrar(r.data.session); });
 })();
 </script>
-<script src="formacao.js?v=20261129"></script>
+<script src="formacao.js?v=20261130"></script>
+<script src="ocr.js?v=20261130"></script>
 </body>
 </html>
