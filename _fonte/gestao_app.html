@@ -170,13 +170,13 @@
 
   // ───────────── layout
   var MENU = [
-    ['Principal', [['painel', '◈', 'Painel'], ['psi', '◎', 'Psicotécnicos']]],
+    ['Principal', [['painel', '◈', 'Painel'], ['numeros', '▲', 'Números'], ['psi', '◎', 'Psicotécnicos']]],
     ['Base de Dados', [['bd', '◉', 'Pessoas'], ['empresas', '◆', 'Empresas'], ['preinsc', '◐', 'Pré-inscrições']]],
     ['Formação', [['turmas', '◫', 'Turmas & Cursos'], ['dossier', '◧', 'Dossier DGERT']]],
     ['Administrativo', [['faturacao', '◈', 'Faturação'], ['emails', '✉', 'Emails'], ['salas', '◫', 'Salas'], ['formadores', '◉', 'Formadores'], ['rh', '◈', 'RH']]],
     ['Sistema', [['config', '◎', 'Configurações']]]
   ];
-  var ATIVAS = { psi: 1, painel: 1, empresas: 1, bd: 1, preinsc: 1, turmas: 1, dossier: 1, formadores: 1 };
+  var ATIVAS = { psi: 1, painel: 1, empresas: 1, bd: 1, preinsc: 1, turmas: 1, dossier: 1, formadores: 1, numeros: 1, faturacao: 1 };
   function render() {
     if (!S.eu) return;
     var ini = (S.eu.nome || '?').split(' ').map(function (x) { return x[0]; }).slice(0, 2).join('');
@@ -190,8 +190,8 @@
       });
     });
     h += '</nav><div class="sb-user"><div class="sb-av">' + esc(ini) + '</div><div style="flex:1"><div class="sb-nm">' + esc(S.eu.nome) + '</div><div class="sb-rl">' + esc(S.eu.perfil === 'secretaria' ? 'Secretaria' : 'Administração') + '</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><button class="link" id="sair" style="color:rgba(255,255,255,.5)">Sair</button><button class="link" id="mudarpass" style="color:rgba(255,255,255,.35);font-size:10.5px">Palavra-passe</button></div></div></aside>';
-    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : S.pag === 'bd' ? 'Pessoas' : S.pag === 'preinsc' ? 'Pré-inscrições' : S.pag === 'turmas' ? 'Turmas & Cursos' : S.pag === 'dossier' ? 'Dossier DGERT' : S.pag === 'formadores' ? 'Formadores' : 'Painel') + '</div></div><div class="content">';
-    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : S.pag === 'bd' ? pagPessoas() : S.pag === 'preinsc' ? pagPre() : S.pag === 'turmas' ? Formacao.pag() : S.pag === 'dossier' ? Formacao.pagDossier() : S.pag === 'formadores' ? Formacao.pagFormadores() : pagPainel();
+    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : S.pag === 'bd' ? 'Pessoas' : S.pag === 'preinsc' ? 'Pré-inscrições' : S.pag === 'turmas' ? 'Turmas & Cursos' : S.pag === 'dossier' ? 'Dossier DGERT' : S.pag === 'formadores' ? 'Formadores' : S.pag === 'numeros' ? 'Números' : S.pag === 'faturacao' ? 'Faturação' : 'Painel') + '</div></div><div class="content">';
+    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : S.pag === 'bd' ? pagPessoas() : S.pag === 'preinsc' ? pagPre() : S.pag === 'turmas' ? Formacao.pag() : S.pag === 'dossier' ? Formacao.pagDossier() : S.pag === 'formadores' ? Formacao.pagFormadores() : S.pag === 'numeros' ? Numeros.pag() : S.pag === 'faturacao' ? Numeros.pagFaturacao() : pagPainel();
     h += '</div></div></div>';
     root.innerHTML = h;
   }
@@ -885,5 +885,6 @@
 </script>
 <script src="formacao.js?v=20261130"></script>
 <script src="ocr.js?v=20261130"></script>
+<script src="numeros.js?v=20261130"></script>
 </body>
 </html>
