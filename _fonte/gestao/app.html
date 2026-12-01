@@ -64,6 +64,7 @@
   var tipoLink = (location.hash.match(/type=([a-z_]+)/) || [])[1] || '';
   var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
   var root = document.getElementById('root');
+  window.G = { sb: sb, FN: FN, get S() { return S; }, render: function () { render(); }, modal: function (h) { modal(h); }, fecharModal: function () { fecharModal(); }, toast: function (a, b) { toast(a, b); }, esc: esc, jszip: function () { return jszip(); }, abrirPessoa: function (id) { abrirPessoa(id); } };
 
   var DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], MS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   var DL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -169,13 +170,13 @@
 
   // ───────────── layout
   var MENU = [
-    ['Principal', [['painel', '◈', 'Painel'], ['psi', '◎', 'Psicotécnicos']]],
-    ['Base de Dados', [['bd', '◉', 'Pessoas'], ['preinsc', '◐', 'Pré-inscrições']]],
+    ['Principal', [['painel', '◈', 'Painel'], ['numeros', '▲', 'Números'], ['psi', '◎', 'Psicotécnicos']]],
+    ['Base de Dados', [['bd', '◉', 'Pessoas'], ['empresas', '◆', 'Empresas'], ['preinsc', '◐', 'Pré-inscrições']]],
     ['Formação', [['turmas', '◫', 'Turmas & Cursos'], ['dossier', '◧', 'Dossier DGERT']]],
     ['Administrativo', [['faturacao', '◈', 'Faturação'], ['emails', '✉', 'Emails'], ['salas', '◫', 'Salas'], ['formadores', '◉', 'Formadores'], ['rh', '◈', 'RH']]],
     ['Sistema', [['config', '◎', 'Configurações']]]
   ];
-  var ATIVAS = { psi: 1, painel: 1 };
+  var ATIVAS = { psi: 1, painel: 1, empresas: 1, bd: 1, preinsc: 1, turmas: 1, dossier: 1, formadores: 1, numeros: 1, faturacao: 1 };
   function render() {
     if (!S.eu) return;
     var ini = (S.eu.nome || '?').split(' ').map(function (x) { return x[0]; }).slice(0, 2).join('');
@@ -189,8 +190,8 @@
       });
     });
     h += '</nav><div class="sb-user"><div class="sb-av">' + esc(ini) + '</div><div style="flex:1"><div class="sb-nm">' + esc(S.eu.nome) + '</div><div class="sb-rl">' + esc(S.eu.perfil === 'secretaria' ? 'Secretaria' : 'Administração') + '</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px"><button class="link" id="sair" style="color:rgba(255,255,255,.5)">Sair</button><button class="link" id="mudarpass" style="color:rgba(255,255,255,.35);font-size:10.5px">Palavra-passe</button></div></div></aside>';
-    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : 'Painel') + '</div></div><div class="content">';
-    h += S.pag === 'psi' ? pagPsi() : pagPainel();
+    h += '<div class="main"><div class="topbar"><button class="burger" id="burger" aria-label="Menu">☰</button><div class="tb-title">' + (S.pag === 'psi' ? 'Psicotécnicos' : S.pag === 'empresas' ? 'Empresas' : S.pag === 'bd' ? 'Pessoas' : S.pag === 'preinsc' ? 'Pré-inscrições' : S.pag === 'turmas' ? 'Turmas & Cursos' : S.pag === 'dossier' ? 'Dossier DGERT' : S.pag === 'formadores' ? 'Formadores' : S.pag === 'numeros' ? 'Números' : S.pag === 'faturacao' ? 'Faturação' : 'Painel') + '</div></div><div class="content">';
+    h += S.pag === 'psi' ? pagPsi() : S.pag === 'empresas' ? pagEmpresas() : S.pag === 'bd' ? pagPessoas() : S.pag === 'preinsc' ? pagPre() : S.pag === 'turmas' ? Formacao.pag() : S.pag === 'dossier' ? Formacao.pagDossier() : S.pag === 'formadores' ? Formacao.pagFormadores() : S.pag === 'numeros' ? Numeros.pag() : S.pag === 'faturacao' ? Numeros.pagFaturacao() : pagPainel();
     h += '</div></div></div>';
     root.innerHTML = h;
   }
@@ -207,7 +208,7 @@
     h += '<div class="stat sage"><div class="stat-v">' + livresHoje + '</div><div class="stat-l">Vagas livres hoje</div></div>';
     h += '<div class="stat rose"><div class="stat-v">' + S.marc.filter(function (m) { return m.estado === 'pendente'; }).length + '</div><div class="stat-l">À espera de pagamento</div></div></div>';
     h += '<div class="card"><div class="card-hd">Hoje</div>' + (hoje.length ? hoje.map(slot).join('') : '<p class="muted">Sem psicotécnicos marcados para hoje.</p>') + '</div>';
-    h += '<div class="alert at" style="margin-top:16px">As restantes secções (pessoas, turmas, faturação…) estão a ser ligadas aos dados reais e aparecem aqui nas próximas fases.</div>';
+    h += '<div class="alert at" style="margin-top:16px">As restantes secções (turmas, faturação…) estão a ser ligadas aos dados reais e aparecem aqui nas próximas fases.</div>';
     return h;
   }
 
@@ -371,37 +372,221 @@
   }
 
 
-  /* ---------- renovações: cartas a caducar ---------- */
+  /* ---------- renovações: cartas e certificados de formação a caducar ---------- */
+  var CERTS = [['cam', 'CAM (FCC/FCD)'], ['tvde', 'TVDE'], ['adr', 'ADR'], ['tcc', 'TCC (crianças)'], ['cmt', 'Táxi (CMT)']];
+  var CERT_NOME = { cam: 'CAM', tvde: 'TVDE', adr: 'ADR', tcc: 'TCC', cmt: 'Táxi' };
+  var CERT_PAG = { cam: 'Curso-CAM-Mercadorias-Continua.html', tvde: 'Curso-TVDE-Continua.html', adr: 'Curso-ADR-Base-Reciclagem.html', tcc: 'Curso-TCC-Continua.html', cmt: 'Curso-Taxi-Continua.html' };
+  var MES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function addDiasISO(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function dataRenov(x) { if (!x.aprox) return x.d.split('-').reverse().join('/'); var p = x.d.split('-'); return MES_PT[+p[1] - 1] + ' ' + p[0]; }
   function carregarRenov() {
     var de = addDiasISO(S.hoje, -30), ate = addDiasISO(S.hoje, S.renovJanela || 120);
-    sb.from('pessoas').select('id,nome,tel,email,carta_vg1,carta_vg2,carta_cats,data_ultima_psi,obs_interna')
-      .or('and(carta_vg1.gte.' + de + ',carta_vg1.lte.' + ate + '),and(carta_vg2.gte.' + de + ',carta_vg2.lte.' + ate + ')').limit(400)
-      .then(function (r) {
+    if (S.renovTipo === 'form') {
+      sb.from('certificados').select('id,pessoa_id,tipo,curso,concluido_em,aproximado,valido_ate,pessoas(id,nome,tel,email,obs_interna,opt_out)').gte('valido_ate', de).lte('valido_ate', ate).order('valido_ate').limit(500).then(function (r) {
+        var C = r.data || [], ids = C.map(function (c) { return c.pessoa_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        if (!ids.length) { S.renov = []; render(); return; }
+        Promise.all([sb.from('certificados').select('pessoa_id,tipo,valido_ate').in('pessoa_id', ids), sb.from('lembretes_enviados').select('pessoa_id,tipo,validade,marco,enviado_em').in('pessoa_id', ids)]).then(function (v) {
+          var mx = {}; (v[0].data || []).forEach(function (x) { var k = x.pessoa_id + '|' + x.tipo; if (!mx[k] || x.valido_ate > mx[k]) mx[k] = x.valido_ate; });
+          var env = {}; (v[1].data || []).forEach(function (x) { var k = x.pessoa_id + '|' + x.tipo + '|' + x.validade; if (!env[k] || x.marco < env[k]) env[k] = x.marco; });
+          S.renov = C.filter(function (c) { return c.pessoas && mx[c.pessoa_id + '|' + c.tipo] <= c.valido_ate; }).map(function (c) { return { p: c.pessoas, cert: c, tipo: c.tipo, d: c.valido_ate, aprox: c.aproximado, auto: env[c.pessoa_id + '|' + c.tipo + '|' + c.valido_ate] }; });
+          render();
+        });
+      });
+      return;
+    }
+    Promise.all([sb.from('pessoas').select('id,nome,tel,email,carta_vg1,carta_vg2,carta_cats,data_ultima_psi,obs_interna,opt_out')
+      .or('and(carta_vg1.gte.' + de + ',carta_vg1.lte.' + ate + '),and(carta_vg2.gte.' + de + ',carta_vg2.lte.' + ate + ')').limit(400),
+      sb.from('lembretes_enviados').select('pessoa_id,tipo,validade,marco').like('tipo', 'carta_%').gte('validade', de)]).then(function (v) {
+        var env = {}; (v[1].data || []).forEach(function (x) { var k = x.pessoa_id + '|' + x.tipo + '|' + x.validade; if (!env[k] || x.marco < env[k]) env[k] = x.marco; });
         var L = [];
-        (r.data || []).forEach(function (p) {
-          [['1', p.carta_vg1], ['2', p.carta_vg2]].forEach(function (g) { if (g[1] && g[1] >= de && g[1] <= ate) L.push({ p: p, g: g[0], d: g[1] }); });
+        (v[0].data || []).forEach(function (p) {
+          [['1', p.carta_vg1], ['2', p.carta_vg2]].forEach(function (g) { if (g[1] && g[1] >= de && g[1] <= ate) L.push({ p: p, g: g[0], d: g[1], auto: env[p.id + '|carta_g' + g[0] + '|' + g[1]] }); });
         });
         L.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
         S.renov = L; render();
       });
   }
   function msgRenov(x) {
-    var n = String(x.p.nome || '').split(' ')[0], d = x.d.split('-').reverse().join('/');
-    return 'Olá ' + n + ', fala o Instituto 31. A validade da sua carta de condução (Grupo ' + x.g + ') ' + (x.d < S.hoje ? 'terminou a ' : 'termina a ') + d + '. Se precisar da avaliação psicológica (psicotécnico) para a renovação, pode marcar aqui: https://instituto31.pt/Psicotecnicos.html?tipo=renovacao ou responder a esta mensagem. Obrigado!';
+    var n = String(x.p.nome || '').split(' ')[0];
+    if (x.cert) return 'Olá ' + n + ', fala o Instituto 31. Pelos nossos registos, o seu certificado ' + CERT_NOME[x.tipo] + (x.aprox ? ' caduca por volta de ' + dataRenov(x) : (x.d < S.hoje ? ' caducou a ' : ' caduca a ') + dataRenov(x)) + '. Para não ficar impedido de trabalhar, faça a formação contínua antes dessa data. Veja as próximas turmas: https://instituto31.pt/' + CERT_PAG[x.tipo] + ' ou responda a esta mensagem. Obrigado!';
+    return 'Olá ' + n + ', fala o Instituto 31. A validade da sua carta de condução (Grupo ' + x.g + ') ' + (x.d < S.hoje ? 'terminou a ' : 'termina a ') + dataRenov(x) + '. Se precisar da avaliação psicológica (psicotécnico) para a renovação, pode marcar aqui: https://instituto31.pt/Psicotecnicos.html?tipo=renovacao ou responder a esta mensagem. Obrigado!';
   }
+  function etiquetaRenov(x) { return x.cert ? 'Certificado ' + CERT_NOME[x.tipo] : 'Grupo ' + x.g; }
   function tabRenov() {
-    var h = '<div class="ph"><div><h1>Cartas a <em>renovar</em></h1><p>Pessoas da base com a carta a caducar. Contacte uma a uma por WhatsApp ou email: a mensagem já vai escrita.</p></div><div class="ph-acts"><div class="seg">' + [[60, '60 dias'], [120, '4 meses'], [180, '6 meses']].map(function (o) { return '<button data-rjan="' + o[0] + '" class="' + ((S.renovJanela || 120) === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div></div></div>';
+    var form = S.renovTipo === 'form';
+    var h = '<div class="ph"><div><h1>' + (form ? 'Formações a <em>renovar</em>' : 'Cartas a <em>renovar</em>') + '</h1><p>' + (form ? 'Certificados (CAM, TVDE, ADR, TCC, Táxi) a caducar. Quem tem email recebe o aviso automático aos 120, 60 e 15 dias; os outros contacte daqui.' : 'Pessoas da base com a carta a caducar. Quem tem email recebe o aviso automático; os outros contacte daqui, a mensagem já vai escrita.') + '</p></div><div class="ph-acts">'
+      + '<div class="seg">' + [['carta', 'Cartas'], ['form', 'Formações']].map(function (o) { return '<button data-rtipo="' + o[0] + '" class="' + ((S.renovTipo || 'carta') === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'
+      + '<div class="seg">' + [[60, '60 dias'], [120, '4 meses'], [180, '6 meses']].map(function (o) { return '<button data-rjan="' + o[0] + '" class="' + ((S.renovJanela || 120) === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'
+      + '<button class="btn btn-gold btn-sm" data-rturma="1">+ Registar turma concluída</button></div></div>';
     if (!S.renov) { carregarRenov(); return h + '<p class="muted">A carregar…</p>'; }
-    if (!S.renov.length) return h + '<div class="card"><p class="muted">Ninguém com a carta a caducar neste período.</p></div>';
+    if (!S.renov.length) return h + '<div class="card"><p class="muted">Ninguém ' + (form ? 'com certificados' : 'com a carta') + ' a caducar neste período.</p></div>';
+    var semEmail = S.renov.filter(function (x) { return !/@/.test(x.p.email || ''); }).length;
+    h += '<p class="muted" style="margin:0 0 10px;font-size:13px">' + S.renov.length + ' a caducar · ' + (S.renov.length - semEmail) + ' com email (aviso automático) · <b>' + semEmail + ' sem email</b> para contactar por WhatsApp</p>';
     return h + '<div class="card" style="padding:0">' + S.renov.map(function (x, i) {
-      var p = x.p, venc = x.d < S.hoje, tel = String(p.tel || '').replace(/\D/g, '').replace(/^351/, ''), feito = /Renovação avisada/.test(p.obs_interna || '');
+      var p = x.p, venc = x.d < S.hoje, tel = String(p.tel || '').replace(/\D/g, '').replace(/^351/, ''), feito = new RegExp('Renovação avisada[^·]*\\(' + etiquetaRenov(x) + '\\)').test(p.obs_interna || '');
       var a = '';
       if (/^9\d{8}$/.test(tel)) a += '<a class="btn btn-sage btn-xs" target="_blank" rel="noopener" data-rcont="' + i + '" href="https://wa.me/351' + tel + '?text=' + encodeURIComponent(msgRenov(x)) + '">WhatsApp</a>';
-      if (p.email) a += '<a class="btn btn-out btn-xs" data-rcont="' + i + '" href="mailto:' + esc(p.email) + '?subject=' + encodeURIComponent('Renovação da carta de condução') + '&body=' + encodeURIComponent(msgRenov(x)) + '">Email</a>';
+      if (p.email) a += '<a class="btn btn-out btn-xs" data-rcont="' + i + '" href="mailto:' + esc(p.email) + '?subject=' + encodeURIComponent(x.cert ? 'Renovação do certificado ' + CERT_NOME[x.tipo] : 'Renovação da carta de condução') + '&body=' + encodeURIComponent(msgRenov(x)) + '">Email</a>';
       if (!a) a = '<span class="muted" style="font-size:12px">sem contacto</span>';
-      return '<div class="slot"><div class="slot-bar" style="background:' + (venc ? 'var(--rose)' : 'var(--gold)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:13px">' + x.d.split('-').reverse().join('/') + '</div></div><div class="slot-body"><div class="slot-title">' + esc(p.nome) + ' <span class="chip ' + (venc ? 'cr' : 'co') + '">Grupo ' + x.g + (venc ? ' · caducada' : '') + '</span>' + (feito ? ' <span class="chip cg">avisado</span>' : '') + '</div><div class="slot-sub">' + esc(p.carta_cats || '') + (p.data_ultima_psi ? ' · último psicotécnico ' + p.data_ultima_psi.split('-').reverse().join('/') : '') + '</div></div><div class="slot-acts">' + a + '</div></div>';
+      var chips = '<span class="chip ' + (venc ? 'cr' : 'co') + '">' + esc(etiquetaRenov(x)) + (venc ? ' · caducado' : '') + '</span>';
+      if (x.aprox) chips += ' <span class="chip co">data aproximada</span>';
+      if (x.auto) chips += ' <span class="chip cg">email automático (' + x.auto + ' dias)</span>';
+      if (feito) chips += ' <span class="chip cg">avisado</span>';
+      if (p.opt_out) chips += ' <span class="chip">não quer avisos</span>';
+      var sub = x.cert ? esc(x.cert.curso || '') + (x.cert.concluido_em ? ' · curso de ' + x.cert.concluido_em.split('-').reverse().join('/') : '') : esc(p.carta_cats || '') + (p.data_ultima_psi ? ' · último psicotécnico ' + p.data_ultima_psi.split('-').reverse().join('/') : '');
+      return '<div class="slot"><div class="slot-bar" style="background:' + (venc ? 'var(--rose)' : 'var(--gold)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:13px">' + esc(dataRenov(x)) + '</div></div><div class="slot-body"><div class="slot-title">' + esc(p.nome) + ' ' + chips + '</div><div class="slot-sub">' + sub + '</div></div><div class="slot-acts">' + a + '</div></div>';
     }).join('') + '</div><p class="muted" style="font-size:12px;margin-top:8px">Ao carregar em WhatsApp ou Email, a pessoa fica marcada como «avisado» na ficha.</p>';
+  }
+  /* registar a conclusão de uma turma: cria os certificados com a data real */
+  function abrirTurma() { S.turma = { tipo: 'cam', curso: '', data: S.hoje, pessoas: [], busca: null, q: '' }; desenharTurma(); }
+  function lerTurma() { var t = S.turma; ['tipo', 'curso', 'data'].forEach(function (k) { var e = document.getElementById('t-' + k); if (e) t[k] = e.value.trim(); }); var q = document.getElementById('t-q'); if (q) t.q = q.value; }
+  function desenharTurma() {
+    var t = S.turma, nOk = t.pessoas.filter(function (p) { return p.ok !== false; }).length, nNao = t.pessoas.length - nOk;
+    var h = '<div class="md-hd"><div><h2>Registar turma concluída</h2><p class="muted" style="margin:2px 0 0">Junte todos os formandos da turma e tire o visto a quem não teve aproveitamento. Só quem tem o visto recebe o certificado (válido 5 anos), o aviso de renovação e o email a pedir avaliação.</p></div><button class="md-x" data-fechar>✕</button></div><div class="md-body">';
+    h += '<div class="fgrid"><div class="fg"><label>Formação</label><select id="t-tipo">' + CERTS.map(function (c) { return '<option value="' + c[0] + '"' + (t.tipo === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></div>'
+      + '<div class="fg"><label>Data de conclusão</label><input id="t-data" type="date" max="' + S.hoje + '" value="' + esc(t.data) + '"></div>'
+      + '<div class="fg" style="grid-column:1/-1"><label>Curso (como aparece no certificado)</label><input id="t-curso" placeholder="ex.: CAM mercadorias · formação contínua" value="' + esc(t.curso) + '"></div></div>';
+    h += '<h3 style="margin:16px 0 8px;font-size:14px">Formandos (' + t.pessoas.length + ')</h3>';
+    h += t.pessoas.length ? '<div style="border:1px solid var(--border);border-radius:var(--r2);margin-bottom:10px">' + t.pessoas.map(function (p, i) { var ok = p.ok !== false; return '<div style="display:flex;align-items:center;gap:10px;padding:8px 12px' + (i ? ';border-top:1px solid var(--border)' : '') + '"><label style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;font-size:13.5px"><input type="checkbox" data-tok="' + p.id + '"' + (ok ? ' checked' : '') + ' style="width:18px;height:18px"><span' + (ok ? '' : ' style="color:var(--muted);text-decoration:line-through"') + '>' + esc(p.nome) + '</span></label><span class="chip ' + (ok ? 'cg' : 'cr') + '">' + (ok ? 'com aproveitamento' : 'sem aproveitamento') + '</span><a href="#" data-ttira="' + p.id + '" title="Tirar da lista" style="text-decoration:none;color:var(--muted)">✕</a></div>'; }).join('') + '</div>' : '<p class="muted" style="margin:0 0 10px">Ainda nenhum. Procure abaixo e carregue no nome para acrescentar.</p>';
+    h += '<div style="display:flex;gap:8px"><input id="t-q" placeholder="Nome ou NIF" value="' + esc(t.q) + '" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px"><button class="btn btn-out btn-sm" data-tbusca="1">Procurar</button></div>';
+    if (t.busca) h += '<div style="margin-top:6px">' + (t.busca.length ? t.busca.map(function (p) { var ja = t.pessoas.some(function (x) { return x.id === p.id; }); return '<button class="btn btn-out btn-xs" style="margin:2px"' + (ja ? ' disabled' : '') + ' data-tpoe="' + p.id + '">' + esc(p.nome) + (p.nif ? ' · ' + esc(p.nif) : '') + '</button>'; }).join('') : '<span class="muted">Nenhuma ficha encontrada.</span>') + '</div>';
+    h += '<div style="margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button class="btn btn-gold btn-sm" data-tguardar="1"' + (t.pessoas.length ? '' : ' disabled') + '>Guardar turma</button><span class="muted" style="font-size:12.5px">' + nOk + ' com aproveitamento' + (nNao ? ' · ' + nNao + ' sem' : '') + '</span></div></div>';
+    modal(h);
+  }
+  function guardarTurma(btn) {
+    lerTurma(); var t = S.turma;
+    if (!t.data) { toast('Falta a data de conclusão.', 'warn'); return; }
+    btn.disabled = true;
+    var curso = t.curso || CERTS.find(function (c) { return c[0] === t.tipo; })[1], dtxt = t.data.split('-').reverse().join('/');
+    var ok = t.pessoas.filter(function (p) { return p.ok !== false; }), nao = t.pessoas.filter(function (p) { return p.ok === false; });
+    var linhas = ok.map(function (p) { return { pessoa_id: p.id, tipo: t.tipo, curso: curso, concluido_em: t.data, aproximado: false, origem: 'gestao' }; });
+    var pc = linhas.length ? sb.from('certificados').upsert(linhas, { onConflict: 'pessoa_id,tipo,concluido_em' }) : Promise.resolve({ error: null });
+    Promise.resolve(pc).then(function (r) {
+      if (r.error) throw r.error;
+      // quem não teve aproveitamento fica anotado na ficha
+      return Promise.all(nao.map(function (p) {
+        return sb.from('pessoas').select('obs_interna').eq('id', p.id).single().then(function (x) {
+          var nota = ((x.data && x.data.obs_interna) ? x.data.obs_interna + '\n' : '') + 'Sem aproveitamento: ' + curso + ' (' + dtxt + ')';
+          return sb.from('pessoas').update({ obs_interna: nota }).eq('id', p.id);
+        });
+      }));
+    }).then(function () {
+      fecharModal(); toast(linhas.length + ' com aproveitamento' + (nao.length ? ', ' + nao.length + ' sem (anotado na ficha)' : '') + '.'); S.renov = null; render();
+    }).catch(function (er) { btn.disabled = false; toast('Não foi possível guardar: ' + (er.message || er), 'warn'); });
+  }
+  /* ---------- empresas: propostas B2B ---------- */
+  function confirmarAprov(n) { return n > 0; }
+  var EMP_GRUPO = { cliente_antigo: ['Já foi cliente', 'cg'], motoristas_nossos: ['Motoristas nossos', 'co'], nova: ['Transportadora', ''], camara: ['Câmara', ''], junta: ['Junta', ''], ipss: ['IPSS', ''], bombeiros: ['Bombeiros', ''], tcc: ['TCC', ''], taxi: ['Táxi', ''] };
+  var EMP_EST = { por_enviar: 'Por enviar', enviado: 'Enviado', respondeu: 'Respondeu', interessada: 'Interessada', sair: 'Não quer', erro: 'Erro' };
+  function carregarEmpresas() {
+    var q = sb.from('empresas').select('id,nome,nif,cae,concelho,trabalhadores,email,tel,grupo,aprovado,estado,enviado_em,opt_out,seguimento_em,respondeu_em');
+    var t = String(S.empQ || '').trim().replace(/[,()%*]/g, ' ').trim();
+    if (t) q = /^\d{9}$/.test(t) ? q.eq('nif', t) : q.or('nome.ilike.*' + t + '*,email.ilike.*' + t + '*');
+    else q = q.order('enviado_em', { ascending: false, nullsFirst: false });
+    q.limit(2000).then(function (r) { S.emp = r.data || []; render(); });
+  }
+  function pagEmpresas() {
+    var h = '<div class="ph"><div><h1>Empresas a <em>contactar</em></h1><p>Transportadoras, câmaras, juntas, IPSS, bombeiros, TCC e táxis. As aprovadas recebem a proposta (150 por dia útil) e, 8 dias depois, um segundo contacto. Quando uma entidade responder, mude o estado para <b>Respondeu</b> ou <b>Interessada</b>: deixa de receber emails automáticos.</p></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px"><input id="empq" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px" placeholder="Procurar por nome, email ou NIF (ex.: quem respondeu)" value="' + esc(S.empQ || '') + '"><button class="btn btn-gold btn-sm" data-empbusca="1">Procurar</button>' + (S.empQ ? '<button class="btn btn-out btn-sm" data-emplimpa="1">Limpar</button>' : '') + '</div>' + (S.empQ ? '' : '<p class="muted" style="margin:8px 0 0;font-size:12.5px">Sem pesquisa, mostra as 2000 mais recentes.</p>') + '</div>';
+    if (!S.emp) { carregarEmpresas(); return h + '<p class="muted">A carregar…</p>'; }
+    var L = S.emp, f = S.empF || 'todas';
+    var cont = function (fn) { return L.filter(fn).length; };
+    var porAprovar = L.filter(function (x) { return !x.aprovado && x.estado === 'por_enviar' && !x.opt_out && /@/.test(x.email || ''); });
+    h += '<div class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">' + [['Empresas', L.length], ['Com email', cont(function (x) { return /@/.test(x.email || ''); })], ['Aprovadas por enviar', cont(function (x) { return x.aprovado && x.estado === 'por_enviar'; })], ['Enviadas', cont(function (x) { return x.estado !== 'por_enviar' && x.estado !== 'erro'; })], ['Interessadas', cont(function (x) { return x.estado === 'interessada' || x.estado === 'respondeu'; })]].map(function (k) { return '<div class="card" style="padding:12px 14px"><div class="muted" style="font-size:12px">' + k[0] + '</div><div style="font-size:22px;font-weight:600">' + k[1] + '</div></div>'; }).join('') + '</div>';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><div class="seg">' + [['todas', 'Todas'], ['seguir', 'A seguir'], ['cliente_antigo', 'Já clientes'], ['nova', 'Transportadoras'], ['camara', 'Câmaras'], ['junta', 'Juntas'], ['ipss', 'IPSS'], ['bombeiros', 'Bombeiros'], ['tcc', 'TCC'], ['taxi', 'Táxis']].map(function (o) { return '<button data-empf="' + o[0] + '" class="' + (f === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' + (porAprovar.length ? '<button class="btn btn-gold btn-sm" data-empaprtodas="1">Aprovar ' + porAprovar.length + ' com email</button>' : '') + '</div>';
+    var V = L.filter(function (x) { return f === 'todas' ? true : f === 'seguir' ? (x.estado === 'respondeu' || x.estado === 'interessada' || x.estado === 'enviado') : x.grupo === f; });
+    if (!V.length) return h + '<div class="card"><p class="muted">' + (L.length ? 'Nenhuma empresa neste filtro.' : 'Ainda não há empresas. A lista do eInforma entra aqui.') + '</p></div>';
+    h += '<div class="card" style="padding:0">' + V.slice(0, 300).map(function (x) {
+      var g = EMP_GRUPO[x.grupo] || ['', ''], tel = String(x.tel || '').replace(/\D/g, '').replace(/^351/, '');
+      var acts = (x.estado === 'por_enviar' && !x.opt_out ? '<label style="font-size:12.5px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" data-empapr="' + x.id + '"' + (x.aprovado ? ' checked' : '') + (/@/.test(x.email || '') ? '' : ' disabled') + '> enviar</label>' : '<select data-empest="' + x.id + '" style="font-size:12px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg)">' + Object.keys(EMP_EST).map(function (k) { return '<option value="' + k + '"' + (x.estado === k ? ' selected' : '') + '>' + EMP_EST[k] + '</option>'; }).join('') + '</select>') + (/^[29]\d{8}$/.test(tel) ? ' <a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a>' : '');
+      return '<div class="slot"><div class="slot-bar" style="background:' + (x.estado === 'interessada' || x.estado === 'respondeu' ? 'var(--sage)' : x.estado === 'por_enviar' ? 'var(--gold)' : 'var(--border)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:12px">' + (x.trabalhadores != null ? x.trabalhadores + ' trab.' : '—') + '</div></div><div class="slot-body"><div class="slot-title">' + esc(x.nome) + (g[0] ? ' <span class="chip ' + g[1] + '">' + g[0] + '</span>' : '') + ' <span class="chip">' + esc(EMP_EST[x.estado] || x.estado) + '</span></div><div class="slot-sub">' + [x.concelho, x.cae ? 'CAE ' + x.cae : '', x.nif ? 'NIF ' + x.nif : '', x.email || 'sem email'].filter(Boolean).map(esc).join(' · ') + (x.enviado_em ? ' · enviado ' + x.enviado_em.slice(0, 10).split('-').reverse().join('/') : '') + (x.seguimento_em ? ' · 2.º contacto ' + x.seguimento_em.slice(0, 10).split('-').reverse().join('/') : '') + '</div></div><div class="slot-acts">' + acts + '</div></div>';
+    }).join('') + '</div>' + (V.length > 300 ? '<p class="muted" style="margin-top:8px">A mostrar 300 de ' + V.length + '.</p>' : '');
+    return h;
+  }
+
+  // ───────────── pessoas (base de dados)
+  function dt(x) { return x ? String(x).slice(0, 10).split('-').reverse().join('/') : '—'; }
+  function pagPessoas() {
+    var h = '<div class="ph"><div><h1>Base de <em>pessoas</em></h1><p>Procure qualquer cliente ou formando por nome, NIF, telemóvel ou email. Abra a ficha para ver o histórico e corrigir dados.</p></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px"><input id="pq" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px" placeholder="Nome, NIF, telemóvel ou email" value="' + esc(S.pq || '') + '"><button class="btn btn-gold btn-sm" data-pbusca="1">Procurar</button>' + (S.pq ? '<button class="btn btn-out btn-sm" data-plimpa="1">Limpar</button>' : '') + '</div></div>';
+    if (!S.pess) { carregarPessoas(); return h + '<p class="muted">A carregar…</p>'; }
+    if (!S.pess.length) return h + '<div class="card"><p class="muted">Nenhuma pessoa encontrada.</p></div>';
+    h += '<div class="card" style="padding:0">' + S.pess.map(function (p) {
+      return '<div class="slot" style="cursor:pointer" data-pabrir="' + p.id + '"><div class="slot-bar" style="background:var(--teal);align-self:stretch"></div><div class="slot-body"><div class="slot-title">' + esc(p.nome || '—') + '</div><div class="slot-sub">' + [p.nif ? 'NIF ' + p.nif : '', p.tel, p.email, p.loc, p.ultima_psi ? 'último psicotécnico ' + dt(p.ultima_psi) : ''].filter(Boolean).map(esc).join(' · ') + '</div></div><div class="slot-acts"><button class="btn btn-out btn-xs" data-pabrir="' + p.id + '">Abrir</button></div></div>';
+    }).join('') + '</div>' + (S.pess.length >= 60 ? '<p class="muted" style="margin-top:8px">A mostrar 60 resultados. Afine a pesquisa para encontrar outras pessoas.</p>' : '');
+    return h;
+  }
+  function carregarPessoas() {
+    var q = (S.pq || '').trim().replace(/[%_,()]/g, ''), b = sb.from('pessoas_resumo').select('id,nome,nif,tel,email,loc,ultima_psi').limit(60);
+    if (!q) b = b.order('updated_at', { ascending: false });
+    else if (/@/.test(q)) b = b.ilike('email', '%' + q + '%');
+    else if (/^[\d\s+]{6,}$/.test(q)) { var n = q.replace(/\D/g, '').replace(/^351/, ''); b = b.or('nif.eq.' + n + ',tel.ilike.%' + n + '%'); }
+    else b = b.ilike('nome', '%' + q + '%').order('nome');
+    b.then(function (r) { S.pess = r.data || []; if (r.error) toast('Erro na pesquisa: ' + r.error.message, 'warn'); render(); });
+  }
+  function abrirPessoa(id) {
+    modal('<div class="md-hd"><div><h2>Ficha</h2></div><button class="md-x" data-fechar>✕</button></div><div class="md-body"><p class="muted">A carregar…</p></div>');
+    var q = function (t, sel, ord) { return sb.from(t).select(sel).eq('pessoa_id', id).order(ord, { ascending: false }).limit(50).then(function (r) { return Array.isArray(r.data) ? r.data : []; }); };
+    Promise.all([
+      sb.from('pessoas').select('*').eq('id', id).single().then(function (r) { return r.data; }),
+      q('consultas_psi', 'id,data,tipo,resultado,cats_g1,cats_g2', 'data'),
+      q('marcacoes_psi', 'id,data,hora,estado,valor,tipo', 'data'),
+      q('certificados', 'id,tipo,curso,concluido_em,valido_ate,aproximado', 'concluido_em'),
+      q('inscricoes', 'id,estado,valor_pago,created_at,turmas(nome,curso,ini)', 'created_at'),
+      q('faturas', 'id,num,descricao,total,estado,data_emissao,pdf_url', 'created_at'),
+      q('emails_log', 'id,tipo,assunto,estado,created_at', 'created_at')
+    ]).then(function (v) {
+      if (!v[0]) { toast('Pessoa não encontrada.', 'warn'); fecharModal(); return; }
+      S.pf = { P: v[0], cons: v[1], marc: v[2], certs: v[3], insc: v[4], fat: v[5], mails: v[6] };
+      desenharPessoa();
+    }).catch(function (e) { console.error(e); toast('Não foi possível abrir a ficha.', 'warn'); });
+  }
+  function desenharPessoa() {
+    var f = S.pf, P = f.P, tel = String(P.tel || '').replace(/\D/g, '').replace(/^351/, '');
+    var h = '<div class="md-hd"><div><h2>' + esc(P.nome || 'Ficha') + '</h2><p class="muted" style="margin:2px 0 0">' + [P.nif ? 'NIF ' + P.nif : '', P.tel, P.email].filter(Boolean).map(esc).join(' · ') + '</p></div><button class="md-x" data-fechar>✕</button></div><div class="md-body">';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + (tel ? '<a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a><a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="https://wa.me/351' + tel + '">WhatsApp</a>' : '') + (P.email ? '<a class="btn btn-out btn-xs" href="mailto:' + esc(P.email) + '">Email</a>' : '') + '</div>';
+    var sec = function (t, L, fn) { return '<h3 style="margin:18px 0 6px;font-size:14px">' + t + ' <span class="muted" style="font-weight:400">(' + L.length + ')</span></h3>' + (L.length ? '<div style="font-size:13.5px">' + L.map(function (x) { return '<div style="padding:5px 0;border-bottom:1px solid var(--border)">' + fn(x) + '</div>'; }).join('') + '</div>' : '<p class="muted" style="margin:0">Nada registado.</p>'); };
+    h += sec('Psicotécnicos', f.cons, function (c) { return '<b>' + dt(c.data) + '</b> · ' + (c.tipo === 'obtencao' ? 'Obtenção' : 'Renovação') + ' · ' + (c.resultado === 'inapto' ? 'Inapto' : 'Apto') + [c.cats_g1, c.cats_g2].filter(Boolean).map(function (x) { return ' · ' + esc(x); }).join('') + ' <button class="btn btn-out btn-xs" data-cabrir="' + c.id + '">Abrir consulta</button>'; });
+    var futuras = f.marc.filter(function (m) { return m.data >= S.hoje; });
+    if (futuras.length) h += sec('Marcações futuras', futuras, function (m) { return '<b>' + dt(m.data) + '</b> às ' + hhmm(m.hora) + ' · ' + esc(m.estado) + ' · ' + Number(m.valor) + ' €'; });
+    h += sec('Certificados de formação', f.certs, function (c) { return '<b>' + esc(CERT_NOME[c.tipo] || c.tipo) + '</b> · ' + esc(c.curso || '') + ' · concluído ' + (c.aproximado ? '(aprox.) ' : '') + dt(c.concluido_em) + ' · válido até ' + dt(c.valido_ate); });
+    h += sec('Inscrições em cursos', f.insc, function (i) { var t = i.turmas || {}; return '<b>' + esc(t.curso || t.nome || 'Curso') + '</b>' + (t.ini ? ' · início ' + dt(t.ini) : '') + ' · ' + esc(i.estado || '—') + (i.valor_pago ? ' · pago ' + Number(i.valor_pago) + ' €' : ''); });
+    h += sec('Faturas', f.fat, function (x) { return '<b>' + esc(x.num || 'rascunho') + '</b> · ' + dt(x.data_emissao) + ' · ' + esc(x.descricao || '') + ' · ' + (x.total != null ? Number(x.total).toFixed(2) + ' €' : '') + ' · ' + esc(x.estado || '') + (x.pdf_url ? ' <a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="' + esc(x.pdf_url) + '">PDF</a>' : ''); });
+    h += sec('Emails enviados', f.mails.slice(0, 15), function (m) { return dt(m.created_at) + ' · ' + esc(m.assunto || m.tipo) + (m.estado && m.estado !== 'enviado' ? ' · <span style="color:var(--rose)">' + esc(m.estado) + '</span>' : ''); });
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 8px"><h3 style="margin:0;font-size:14px">Dados</h3><button class="btn btn-out btn-xs" data-ocrcc="1" title="Foto do verso do Cartão de Cidadão: preenche nome, nascimento, nacionalidade, n.º e validade">📷 Ler Cartão de Cidadão</button><input type="file" id="ocr-f" accept="image/*" capture="environment" hidden></div><div class="fgrid">' + CP_P.map(function (c) { return campo('pp-', c, P); }).join('') + '<div class="fg" style="grid-column:1/-1"><label>Notas internas</label><textarea id="pp-obs" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--r2);padding:8px 11px;font:inherit">' + esc(P.obs || '') + '</textarea></div></div>';
+    h += '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-gold btn-sm" data-pguardar="1">Guardar alterações</button></div></div>';
+    modal(h);
+  }
+  function guardarPessoa(btn) {
+    var f = S.pf; if (!f) return; var d = {};
+    CP_P.forEach(function (c) { var e = document.getElementById('pp-' + c[0]); if (e) d[c[0]] = e.value.trim() || null; });
+    var o = document.getElementById('pp-obs'); if (o) d.obs = o.value.trim() || null;
+    if (!d.nome || d.nome.length < 3) { toast('Falta o nome.', 'warn'); return; }
+    if (btn) btn.disabled = true;
+    sb.from('pessoas').update(d).eq('id', f.P.id).select('*').single().then(function (r) {
+      if (btn) btn.disabled = false;
+      if (r.error) { toast('Não foi possível guardar: ' + r.error.message, 'warn'); return; }
+      f.P = r.data; toast('Ficha guardada.'); S.pess = null; desenharPessoa();
+    });
+  }
+
+  // ───────────── pré-inscrições do site
+  var PI_EST = { novo: 'Novo', contactado: 'Contactado', inscrito: 'Inscrito', desistiu: 'Desistiu' };
+  var PI_TIPO = { pre_inscricao: 'Pré-inscrição', aviso_abertura: 'Avisar abertura', contacto: 'Contacto', empresa: 'Empresa' };
+  function pagPre() {
+    var h = '<div class="ph"><div><h1>Pré-inscrições e <em>pedidos</em></h1><p>Tudo o que chega pelos formulários do site. Ligue, mude o estado e não deixe ninguém sem resposta.</p></div></div>';
+    if (!S.pre) { sb.from('pedidos_site').select('*').order('created_at', { ascending: false }).limit(400).then(function (r) { S.pre = r.data || []; render(); }); return h + '<p class="muted">A carregar…</p>'; }
+    var L = S.pre, f = S.preF || 'novo';
+    var n = function (k) { return L.filter(function (x) { return (x.estado || 'novo') === k; }).length; };
+    h += '<div class="seg" style="margin-bottom:12px">' + [['novo', 'Por tratar (' + n('novo') + ')'], ['contactado', 'Contactados (' + n('contactado') + ')'], ['inscrito', 'Inscritos (' + n('inscrito') + ')'], ['desistiu', 'Desistiram (' + n('desistiu') + ')'], ['todos', 'Todos (' + L.length + ')']].map(function (o) { return '<button data-pref="' + o[0] + '" class="' + (f === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    var V = L.filter(function (x) { return f === 'todos' || (x.estado || 'novo') === f; });
+    if (!V.length) return h + '<div class="card"><p class="muted">' + (L.length ? 'Nada neste separador.' : 'Ainda não chegou nenhum pedido pelo site. Quando alguém preencher uma pré-inscrição, aparece aqui e recebe também um email no geral@.') + '</p></div>';
+    h += '<div class="card" style="padding:0">' + V.map(function (x) {
+      var tel = String(x.telemovel || '').replace(/\D/g, '').replace(/^351/, ''), dd = x.dados || {};
+      var extra = Object.keys(dd).filter(function (k) { return dd[k] != null && dd[k] !== ''; }).map(function (k) { return k.replace(/_/g, ' ') + ': ' + (typeof dd[k] === 'object' ? JSON.stringify(dd[k]) : dd[k]); }).join(' · ');
+      return '<div class="slot"><div class="slot-bar" style="background:' + ((x.estado || 'novo') === 'novo' ? 'var(--gold)' : x.estado === 'inscrito' ? 'var(--sage)' : 'var(--border)') + ';align-self:stretch"></div><div><div class="slot-h" style="font-size:12px">' + dt(x.created_at) + '</div></div><div class="slot-body"><div class="slot-title">' + esc(x.nome || '—') + ' <span class="chip">' + esc(PI_TIPO[x.tipo] || x.tipo) + '</span>' + (x.curso ? ' <span class="chip">' + esc(x.curso) + '</span>' : '') + '</div><div class="slot-sub">' + [x.telemovel, x.email, x.turma ? 'turma ' + x.turma : '', extra].filter(Boolean).map(esc).join(' · ') + '</div></div><div class="slot-acts">' + (/^[29]\d{8}$/.test(tel) ? '<a class="btn btn-out btn-xs" href="tel:+351' + tel + '">Ligar</a> <a class="btn btn-out btn-xs" target="_blank" rel="noopener" href="https://wa.me/351' + tel + '">WhatsApp</a> ' : '') + '<select data-piest="' + x.id + '" style="font-size:12px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--bg)">' + Object.keys(PI_EST).map(function (k) { return '<option value="' + k + '"' + ((x.estado || 'novo') === k ? ' selected' : '') + '>' + PI_EST[k] + '</option>'; }).join('') + '</select></div></div>';
+    }).join('') + '</div>';
+    return h;
   }
   function tabConsultas() {
     var h = '<div class="ph"><div><h1>Consultas <em>realizadas</em></h1><p>Todas as consultas registadas, de qualquer data. Abra uma para emitir de novo o relatório, o certificado ou a 2.ª via.</p></div><div class="ph-acts"><button class="btn btn-gold btn-sm" data-cantiga="1">+ Consulta antiga</button></div></div>';
@@ -456,8 +641,26 @@
     h += '<div class="fgrid">' + CP_C.map(function (c) { return campo('fc-', c, f.C); }).join('') + '</div>';
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button class="btn btn-gold btn-sm" data-fguardar="1">Guardar ficha</button></div>';
     h += '<h3 style="margin:20px 0 8px;font-size:14px">Documentos</h3><p class="muted" style="margin:0 0 8px">Guarda a ficha e descarrega o Word preenchido.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' + [['relatorio', 'Relatório'], ['certificado', 'Certificado'], ['certificado2', 'Certificado · 2.ª via'], ['consentimento', 'Consentimento']].map(function (d) { return '<button class="btn btn-out btn-sm" data-fdoc="' + d[0] + '">' + d[1] + '</button>'; }).join('') + '</div>';
-    h += '<p class="muted" style="font-size:12px;margin-top:8px">A 2.ª via é igual ao certificado, mas sem local, data, assinatura e vinheta.</p></div>';
+    h += '<p class="muted" style="font-size:12px;margin-top:8px">A 2.ª via é igual ao certificado, mas sem local, data, assinatura e vinheta.</p>';
+    if (f.P.id) {
+      h += '<h3 style="margin:20px 0 8px;font-size:14px">Certificados de formação</h3>';
+      if (!f.certs) { sb.from('certificados').select('id,tipo,curso,concluido_em,aproximado,valido_ate').eq('pessoa_id', f.P.id).order('concluido_em', { ascending: false }).then(function (r) { if (S.ficha === f) { f.certs = r.data || []; lerFicha(); desenharFicha(); } }); h += '<p class="muted">A carregar…</p>'; }
+      else {
+        h += f.certs.length ? '<div style="font-size:13.5px;margin-bottom:10px">' + f.certs.map(function (c) { return '<div style="padding:4px 0;border-bottom:1px solid var(--border)"><b>' + esc(CERT_NOME[c.tipo] || c.tipo) + '</b> · ' + esc(c.curso || '') + ' · concluído ' + (c.aproximado ? '<span class="muted">(aprox.)</span> ' : '') + c.concluido_em.split('-').reverse().join('/') + ' · válido até ' + c.valido_ate.split('-').reverse().join('/') + '</div>'; }).join('') + '</div>' : '<p class="muted" style="margin:0 0 8px">Sem certificados registados.</p>';
+        h += '<div class="fgrid"><div class="fg"><label>Formação</label><select id="fk-tipo">' + CERTS.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') + '</select></div><div class="fg"><label>Data de conclusão</label><input id="fk-data" type="date" max="' + S.hoje + '"></div></div><div style="margin-top:8px"><button class="btn btn-out btn-sm" data-fcert="1">Acrescentar certificado</button></div>';
+      }
+    }
+    h += '</div>';
     modal(h);
+  }
+  function guardarCertFicha(btn) {
+    var f = S.ficha, tp = document.getElementById('fk-tipo').value, dt = document.getElementById('fk-data').value;
+    if (!dt) { toast('Escolha a data de conclusão.', 'warn'); return; }
+    lerFicha(); btn.disabled = true;
+    sb.from('certificados').upsert({ pessoa_id: f.P.id, tipo: tp, curso: CERTS.find(function (c) { return c[0] === tp; })[1], concluido_em: dt, aproximado: false, origem: 'gestao' }, { onConflict: 'pessoa_id,tipo,concluido_em' }).then(function (r) {
+      if (r.error) { btn.disabled = false; toast('Não foi possível: ' + r.error.message, 'warn'); return; }
+      toast('Certificado registado.'); f.certs = null; S.renov = null; desenharFicha();
+    });
   }
   function guardarFicha() {
     lerFicha(); var f = S.ficha, P = f.P, C = f.C;
@@ -577,13 +780,32 @@
   }
   setInterval(function () { var c = document.getElementById('contador'); if (c && S.espera) { var r = Math.max(0, Math.round((S.espera.fim - Date.now()) / 1000)); c.textContent = Math.floor(r / 60) + ':' + ('0' + r % 60).slice(-2); } }, 1000);
 
-  root.addEventListener('change', function (e) { if (e.target.id === 'f-formando') { guardarCampos(); S.f.formando = e.target.checked; render(); } });
+  root.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.piest) { var pi = e.target.dataset.piest, pv = e.target.value; sb.from('pedidos_site').update({ estado: pv }).eq('id', pi).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { var x = S.pre.find(function (y) { return y.id === pi; }); if (x) x.estado = pv; toast('Guardado.'); render(); } }); return; } if (e.target.dataset && e.target.dataset.empest) { var es = e.target.dataset.empest, v = e.target.value; sb.from('empresas').update({ estado: v, opt_out: v === 'sair', respondeu_em: (v === 'respondeu' || v === 'interessada') ? new Date().toISOString() : null }).eq('id', es).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else { var x = S.emp.find(function (y) { return y.id === es; }); if (x) { x.estado = v; x.opt_out = v === 'sair'; } toast('Guardado.'); render(); } }); return; } if (e.target.id === 'f-formando') { guardarCampos(); S.f.formando = e.target.checked; render(); } });
+  root.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'pq') { S.pq = e.target.value; S.pess = null; render(); } if (e.key === 'Enter' && e.target.id === 'empq') { S.empQ = e.target.value; S.emp = null; render(); } });
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-rjan],[data-rcont],[data-cantiga],[data-cbusca],[data-climpa],[data-cabrir],[data-ficha],[data-fguardar],[data-fdoc],[data-fbusca],[data-fescolhe],[data-fnova],[data-comprov],[data-metodo],[data-remarcar],[data-rdia],[data-rhora],[data-confremarcar],[data-devfeita],[data-hor],[data-ferdel],#h-add,#fer-add,[data-pag],[data-tab],[data-filtro],[data-ir],[data-ftipo],[data-flingua],[data-fdia],[data-fhora],[data-mudar],[data-cancelar],[data-confcancel],[data-ver],[data-desbloq],[data-codf],[data-entregar],[data-confentregar],#enviar,#nova,#reenviar,#editar,#sair,#mudarpass,#burger,#atualizar,#b-add');
+    var t = e.target.closest('[data-pbusca],[data-plimpa],[data-pabrir],[data-pguardar],[data-pref],[data-empf],[data-empbusca],[data-emplimpa],[data-empaprtodas],[data-empapr],[data-tok],[data-rtipo],[data-rturma],[data-tbusca],[data-tpoe],[data-ttira],[data-tguardar],[data-fcert],[data-rjan],[data-rcont],[data-cantiga],[data-cbusca],[data-climpa],[data-cabrir],[data-ficha],[data-fguardar],[data-fdoc],[data-fbusca],[data-fescolhe],[data-fnova],[data-comprov],[data-metodo],[data-remarcar],[data-rdia],[data-rhora],[data-confremarcar],[data-devfeita],[data-hor],[data-ferdel],#h-add,#fer-add,[data-pag],[data-tab],[data-filtro],[data-ir],[data-ftipo],[data-flingua],[data-fdia],[data-fhora],[data-mudar],[data-cancelar],[data-confcancel],[data-ver],[data-desbloq],[data-codf],[data-entregar],[data-confentregar],#enviar,#nova,#reenviar,#editar,#sair,#mudarpass,#burger,#atualizar,#b-add');
     if (!t) return;
     var d = t.dataset;
     if (d.rjan) { S.renovJanela = +d.rjan; S.renov = null; render(); return; }
-    if (d.rcont) { var xr = S.renov[+d.rcont]; if (xr) { var nota = (xr.p.obs_interna ? xr.p.obs_interna + ' · ' : '') + 'Renovação avisada ' + S.hoje.split('-').reverse().join('/') + ' (Grupo ' + xr.g + ')'; xr.p.obs_interna = nota; sb.from('pessoas').update({ obs_interna: nota }).eq('id', xr.p.id).then(function () { render(); }); } return; }
+    if (d.rtipo) { S.renovTipo = d.rtipo; S.renov = null; render(); return; }
+    if (d.rturma) { abrirTurma(); return; }
+    if (d.tbusca) { lerTurma(); var tq = (S.turma.q || '').trim(); if (tq.length < 3) { toast('Escreva pelo menos 3 letras.', 'warn'); return; } var tqq = sb.from('pessoas').select('id,nome,nif').limit(10); (/^\d{6,}$/.test(tq) ? tqq.eq('nif', tq) : tqq.ilike('nome', '%' + tq.replace(/[%_]/g, '') + '%')).then(function (r) { S.turma.busca = r.data || []; desenharTurma(); }); return; }
+    if (d.tpoe) { lerTurma(); var tp = (S.turma.busca || []).find(function (p) { return p.id === d.tpoe; }); if (tp) { S.turma.pessoas.push(tp); S.turma.q = ''; S.turma.busca = null; } desenharTurma(); return; }
+    if (d.ttira) { e.preventDefault(); lerTurma(); S.turma.pessoas = S.turma.pessoas.filter(function (p) { return p.id !== d.ttira; }); desenharTurma(); return; }
+    if (d.pbusca) { var pqe = document.getElementById('pq'); S.pq = pqe ? pqe.value : ''; S.pess = null; render(); return; }
+    if (d.plimpa) { S.pq = ''; S.pess = null; render(); return; }
+    if (d.pabrir) { abrirPessoa(d.pabrir); return; }
+    if (d.pguardar) { guardarPessoa(t); return; }
+    if (d.pref) { S.preF = d.pref; render(); return; }
+    if (d.empf) { S.empF = d.empf; render(); return; }
+    if (d.empbusca) { var eqe = document.getElementById('empq'); S.empQ = eqe ? eqe.value : ''; S.emp = null; render(); return; }
+    if (d.emplimpa) { S.empQ = ''; S.emp = null; render(); return; }
+    if (d.empapr) { var ea = S.emp.find(function (x) { return x.id === d.empapr; }); if (ea) { ea.aprovado = t.checked; sb.from('empresas').update({ aprovado: t.checked }).eq('id', ea.id).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); render(); }); } return; }
+    if (d.empaprtodas) { var ids = S.emp.filter(function (x) { return !x.aprovado && x.estado === 'por_enviar' && !x.opt_out && /@/.test(x.email || ''); }).map(function (x) { return x.id; }); if (!confirmarAprov(ids.length)) return; t.disabled = true; sb.from('empresas').update({ aprovado: true }).in('id', ids).then(function (r) { if (r.error) toast('Não foi possível: ' + r.error.message, 'warn'); else toast(ids.length + ' aprovadas. Saem até 150 por dia útil.'); S.emp = null; render(); }); return; }
+    if (d.tok) { lerTurma(); var po = S.turma.pessoas.find(function (p) { return p.id === d.tok; }); if (po) po.ok = t.checked; desenharTurma(); return; }
+    if (d.tguardar) { guardarTurma(t); return; }
+    if (d.fcert) { guardarCertFicha(t); return; }
+    if (d.rcont) { var xr = S.renov[+d.rcont]; if (xr) { var nota = (xr.p.obs_interna ? xr.p.obs_interna + ' · ' : '') + 'Renovação avisada ' + S.hoje.split('-').reverse().join('/') + ' (' + etiquetaRenov(xr) + ')'; xr.p.obs_interna = nota; sb.from('pessoas').update({ obs_interna: nota }).eq('id', xr.p.id).then(function () { render(); }); } return; }
     if (d.cantiga) { consultaAntiga(); return; }
     if (d.cabrir) { abrirConsulta(d.cabrir); return; }
     if (d.cbusca) { S.cq = (document.getElementById('cq') || {}).value || ''; S.consultas = null; render(); return; }
@@ -662,11 +884,14 @@
     else if (t.id === 'burger') document.getElementById('sb').classList.toggle('open');
     else if (t.id === 'atualizar') { carregarAgenda(); toast('Atualizado.', 'info'); }
   });
-  setInterval(function () { if (S.eu && S.pag !== 'psi' || (S.eu && S.tab === 'agenda')) carregarAgenda(); }, 60000);
+  setInterval(function () { if (S.eu && (S.pag === 'painel' || (S.pag === 'psi' && S.tab === 'agenda'))) carregarAgenda(); }, 60000);
 
   sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') { tipoLink = 'recovery'; ecraLogin('nova'); } });
   sb.auth.getSession().then(function (r) { entrar(r.data.session); });
 })();
 </script>
+<script src="formacao.js?v=20261130"></script>
+<script src="ocr.js?v=20261130"></script>
+<script src="numeros.js?v=20261130"></script>
 </body>
 </html>
