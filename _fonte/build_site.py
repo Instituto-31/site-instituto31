@@ -14,7 +14,7 @@ SKIP = {"Main-v2", "Main-verdes", "Psicotecnicos-verdes", "Mobile-1-Hora", "Mobi
 API = "https://dzccpluaszhcroehktrg.supabase.co/functions/v1"
 
 DESC = {
-    "Main": "Formação TVDE, CAM, Táxi, ADR e transporte de crianças em Guimarães. Psicotécnicos todos os dias, com marcação e pagamento online.",
+    "Main": "Formação TVDE, CAM, Táxi, ADR e transporte de crianças em Guimarães. Psicotécnicos de segunda a sexta, com marcação e pagamento online.",
     "Psicotecnicos": "Avaliação psicológica de condutores (psicotécnico) em Guimarães: 35 €, relatório na hora, marcação e pagamento MB WAY online.",
 }
 
