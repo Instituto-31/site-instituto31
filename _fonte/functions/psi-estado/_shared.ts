@@ -45,7 +45,7 @@ export async function verificarPagamento(sb: ReturnType<typeof db>, m: any): Pro
   const id = m.id;
   if (m.estado !== "pendente") return m.estado;
   if (!m.request_id) {
-    if (Date.now() - new Date(m.created_at).getTime() > 6 * 60000) { await sb.from("marcacoes_psi").update({ estado: "expirado" }).eq("id", id).eq("estado", "pendente"); return "expirado"; }
+    if (Date.now() - new Date(m.created_at).getTime() > 6 * 60000) { await sb.from("marcacoes_psi").update({ estado: "expirado", pag_msg: "sem pedido MB WAY" }).eq("id", id).eq("estado", "pendente"); return "expirado"; }
     return "pendente";
   }
   const u = `${STATUS_URL}?mbWayKey=${encodeURIComponent(Deno.env.get("IFTHENPAY_MBWAY_KEY")!)}&requestId=${encodeURIComponent(m.request_id)}`;
@@ -58,7 +58,7 @@ export async function verificarPagamento(sb: ReturnType<typeof db>, m: any): Pro
     if (j.Status === "101" || (j.Status && idade > 6 * 60000) || idade > 30 * 60000) novo = "expirado";
   }
   if (!novo) return "pendente";
-  const upd: Record<string, unknown> = { estado: novo };
+  const upd: Record<string, unknown> = { estado: novo, pag_codigo: j.Status ?? null, pag_msg: j.Message ? String(j.Message).slice(0, 200) : null };
   if (novo === "pago") upd.pago_em = new Date().toISOString();
   const { data: rows } = await sb.from("marcacoes_psi").update(upd).eq("id", id).eq("estado", "pendente").select("id");
   if (novo === "pago" && rows && rows.length) {
