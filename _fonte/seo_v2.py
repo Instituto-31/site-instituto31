@@ -154,7 +154,7 @@ def lazy_imgs(h):
 
     def f(m):
         tag = m.group(0)
-        if "logo" in tag or "loading=" in tag:
+        if "logo" in tag or "loading=" in tag or "decoding=" in tag:
             return tag
         n[0] += 1
         if n[0] == 1:  # primeira foto: carrega logo
